@@ -1,14 +1,21 @@
-// Centralized API Service for ANIMEX Animal Health Care
+// Centralized API Service for ANIMEX Animal Health Care Admin Portal
 export const API_BASE_URL = (import.meta as any).env?.VITE_API_URL || 'https://animex-backend-tr5q.onrender.com/api';
 
-// â”€â”€â”€ PRODUCTS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Shared localStorage bridge helper
+const syncToBridge = (key: string, data: any) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(data));
+  } catch (e) {
+    console.warn('Storage sync error:', e);
+  }
+};
+
+// ─── PRODUCTS ─────────────────────────────────────────────────────────────
 export const getProducts = async (filters?: {
   search?: string;
   animal?: string;
   category?: string;
   disease?: string;
-  isFeatured?: boolean;
-  isBestSeller?: boolean;
 }) => {
   try {
     const params = new URLSearchParams();
@@ -16,17 +23,26 @@ export const getProducts = async (filters?: {
     if (filters?.animal && filters.animal !== 'ALL') params.append('animal', filters.animal);
     if (filters?.category && filters.category !== 'ALL') params.append('category', filters.category);
     if (filters?.disease && filters.disease !== 'ALL') params.append('disease', filters.disease);
-    if (filters?.isFeatured) params.append('isFeatured', 'true');
-    if (filters?.isBestSeller) params.append('isBestSeller', 'true');
 
     const res = await fetch(`${API_BASE_URL}/products?${params.toString()}`);
-    if (!res.ok) throw new Error('Failed to fetch products');
-    const data = await res.json();
-    return data.data;
+    if (res.ok) {
+      const data = await res.json();
+      const list = Array.isArray(data) ? data : data.data;
+      if (Array.isArray(list) && list.length > 0) {
+        syncToBridge('animex_live_products', list);
+        return list;
+      }
+    }
   } catch (error) {
-    console.warn('Backend API unreachable for products, using fallback:', error);
-    return null;
+    console.warn('Backend API unreachable for products, checking local bridge:', error);
   }
+
+  try {
+    const cached = localStorage.getItem('animex_live_products');
+    if (cached) return JSON.parse(cached);
+  } catch (e) {}
+
+  return null;
 };
 
 export const createProductApi = async (productData: any) => {
@@ -69,7 +85,7 @@ export const deleteProductApi = async (id: string) => {
   }
 };
 
-// â”€â”€â”€ DEALERS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── DEALERS ──────────────────────────────────────────────────────────────
 export const getDealers = async (filters?: { state?: string; district?: string }) => {
   try {
     const params = new URLSearchParams();
@@ -77,13 +93,24 @@ export const getDealers = async (filters?: { state?: string; district?: string }
     if (filters?.district) params.append('district', filters.district);
 
     const res = await fetch(`${API_BASE_URL}/dealers?${params.toString()}`);
-    if (!res.ok) throw new Error('Failed to fetch dealers');
-    const data = await res.json();
-    return data.data;
+    if (res.ok) {
+      const data = await res.json();
+      const list = Array.isArray(data) ? data : data.data;
+      if (Array.isArray(list) && list.length > 0) {
+        syncToBridge('animex_live_dealers', list);
+        return list;
+      }
+    }
   } catch (error) {
-    console.warn('Backend API unreachable for dealers, using fallback:', error);
-    return null;
+    console.warn('Backend API unreachable for dealers, checking local bridge:', error);
   }
+
+  try {
+    const cached = localStorage.getItem('animex_live_dealers');
+    if (cached) return JSON.parse(cached);
+  } catch (e) {}
+
+  return null;
 };
 
 export const registerDealerApi = async (dealerData: any) => {
@@ -114,32 +141,117 @@ export const updateDealerStatusApi = async (id: string, status: string) => {
   }
 };
 
-// â”€â”€â”€ ENQUIRIES â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-export const getEnquiries = async () => {
+export const deleteDealerApi = async (id: string) => {
   try {
-    const res = await fetch(`${API_BASE_URL}/enquiries`);
-    if (!res.ok) throw new Error('Failed to fetch enquiries');
-    const data = await res.json();
-    return data.data;
-  } catch (error) {
-    console.warn('Backend API unreachable for enquiries, using fallback:', error);
-    return null;
-  }
-};
-
-export const submitEnquiryApi = async (enquiryData: any) => {
-  try {
-    const res = await fetch(`${API_BASE_URL}/enquiries`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(enquiryData),
+    const res = await fetch(`${API_BASE_URL}/dealers/${id}`, {
+      method: 'DELETE',
     });
     return await res.json();
   } catch (error) {
-    console.warn('API error submitting enquiry:', error);
+    console.warn('API error deleting dealer:', error);
     return null;
   }
 };
 
-// Legacy alias
-export const fetchProducts = getProducts;
+// ─── ENQUIRIES ────────────────────────────────────────────────────────────
+export const getEnquiries = async () => {
+  try {
+    const res = await fetch(`${API_BASE_URL}/enquiries`);
+    if (res.ok) {
+      const data = await res.json();
+      const list = Array.isArray(data) ? data : data.data;
+      if (Array.isArray(list) && list.length > 0) {
+        syncToBridge('animex_live_enquiries', list);
+        return list;
+      }
+    }
+  } catch (error) {
+    console.warn('Backend API unreachable for enquiries:', error);
+  }
+
+  try {
+    const cached = localStorage.getItem('animex_live_enquiries');
+    if (cached) return JSON.parse(cached);
+  } catch (e) {}
+
+  return null;
+};
+
+export const updateEnquiryStatusApi = async (id: string, status: string) => {
+  try {
+    const res = await fetch(`${API_BASE_URL}/enquiries/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status }),
+    });
+    return await res.json();
+  } catch (error) {
+    console.warn('API error updating enquiry status:', error);
+    return null;
+  }
+};
+
+export const deleteEnquiryApi = async (id: string) => {
+  try {
+    const res = await fetch(`${API_BASE_URL}/enquiries/${id}`, {
+      method: 'DELETE',
+    });
+    return await res.json();
+  } catch (error) {
+    console.warn('API error deleting enquiry:', error);
+    return null;
+  }
+};
+
+// ─── DISEASES ─────────────────────────────────────────────────────────────
+export const getDiseases = async () => {
+  try {
+    const res = await fetch(`${API_BASE_URL}/diseases`);
+    if (res.ok) {
+      const data = await res.json();
+      const list = Array.isArray(data) ? data : data.data;
+      if (Array.isArray(list) && list.length > 0) {
+        syncToBridge('animex_live_diseases', list);
+        return list;
+      }
+    }
+  } catch (error) {
+    console.warn('Backend API unreachable for diseases:', error);
+  }
+
+  try {
+    const cached = localStorage.getItem('animex_live_diseases');
+    if (cached) return JSON.parse(cached);
+  } catch (e) {}
+
+  return null;
+};
+
+// ─── BLOGS ────────────────────────────────────────────────────────────────
+export const getBlogs = async () => {
+  try {
+    const res = await fetch(`${API_BASE_URL}/blogs`);
+    if (res.ok) {
+      const data = await res.json();
+      const list = Array.isArray(data) ? data : data.data;
+      if (Array.isArray(list) && list.length > 0) {
+        syncToBridge('animex_live_blogs', list);
+        return list;
+      }
+    }
+  } catch (error) {
+    console.warn('Backend API unreachable for blogs:', error);
+  }
+
+  try {
+    const cached = localStorage.getItem('animex_live_blogs');
+    if (cached) return JSON.parse(cached);
+  } catch (e) {}
+
+  return null;
+};
+
+// ─── SYNC HELPER FOR DIRECT TAB-TO-TAB BROADCAST ──────────────────────────
+export const broadcastLiveUpdate = (key: string, data: any) => {
+  syncToBridge(key, data);
+};
