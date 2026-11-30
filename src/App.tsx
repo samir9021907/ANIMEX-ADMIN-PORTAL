@@ -278,7 +278,7 @@ export const App: React.FC = () => {
       ) {
         setIsAuthenticated(true);
         localStorage.setItem('animex_admin_auth', 'true');
-        showToast('Welcome Dr. A. K. Sharma! Connected to Neon Cloud Database.');
+        showToast('Welcome Pratik Rahane! Connected to Neon Cloud Database.');
       } else {
         setLoginError('Invalid credentials. Please enter authorized Administrator credentials.');
       }
@@ -969,13 +969,13 @@ export const App: React.FC = () => {
         <div className="p-4 border-t border-slate-800/80 bg-slate-950/60">
           <div className="flex items-center gap-3 mb-3.5 px-2">
             <div className="w-9 h-9 rounded-xl bg-orange-500/20 border border-orange-500/30 flex items-center justify-center text-orange-400 font-bold text-xs">
-              AK
+              PR
             </div>
             <div className="overflow-hidden">
-              <p className="text-xs font-extrabold text-white truncate">Dr. A. K. Sharma</p>
+              <p className="text-xs font-extrabold text-white truncate">Pratik Haridas Rahane</p>
               <p className="text-[10px] text-emerald-400 font-semibold flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                Super Admin Active
+                Director (Owner Active)
               </p>
             </div>
           </div>
