@@ -41,7 +41,10 @@ import {
   Send,
   Building,
   RefreshCw,
-  Globe
+  Globe,
+  Upload,
+  Image as ImageIcon,
+  Camera
 } from 'lucide-react';
 import { Product, Dealer, Enquiry, AnimalType, Disease, Blog } from './types';
 import { PRODUCTS, DEALERS, DISEASES, BLOGS, COMPANY_DETAILS } from './data/seedData';
@@ -189,6 +192,42 @@ export const App: React.FC = () => {
     content: '',
     coverImage: '/images/calcimex-gold.jpg'
   });
+
+  // Image Upload States & Handlers
+  const [productImageMode, setProductImageMode] = useState<'upload' | 'preset' | 'url'>('upload');
+  const [blogImageMode, setBlogImageMode] = useState<'upload' | 'preset' | 'url'>('upload');
+
+  const handleProductImageFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 5 * 1024 * 1024) {
+        showToast('Image file too large! Please choose an image under 5MB.', 'error');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setProductForm(prev => ({ ...prev, image: reader.result as string }));
+        showToast('Product photo uploaded and preview ready!');
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleBlogImageFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 5 * 1024 * 1024) {
+        showToast('Image file too large! Please choose an image under 5MB.', 'error');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setBlogForm(prev => ({ ...prev, coverImage: reader.result as string }));
+        showToast('Blog cover photo uploaded and preview ready!');
+      };
+      reader.readAsDataURL(file);
+    }
+  };
 
   // Toast System
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
@@ -1811,43 +1850,157 @@ export const App: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
-                    Category
+              <div>
+                <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
+                  Product Category
+                </label>
+                <select
+                  value={productForm.category}
+                  onChange={e => setProductForm({ ...productForm, category: e.target.value })}
+                  className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs"
+                >
+                  <option value="Calcium Supplements">Calcium Supplements</option>
+                  <option value="Rumen & Gut Health">Rumen & Gut Health</option>
+                  <option value="Liver Tonics">Liver Tonics</option>
+                  <option value="Mineral Mixtures">Mineral Mixtures</option>
+                  <option value="Uterine & Fertility Boosters">Uterine & Fertility Boosters</option>
+                  <option value="Poultry Supplements">Poultry Supplements</option>
+                  <option value="Goat & Sheep Nutrition">Goat & Sheep Nutrition</option>
+                  <option value="Herbal Veterinary Products">Herbal Veterinary Products</option>
+                </select>
+              </div>
+
+              {/* DEDICATED IMAGE UPLOADER COMPONENT */}
+              <div className="bg-slate-950/70 p-4 rounded-2xl border border-slate-800 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <label className="block text-[11px] font-bold text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                    <Camera className="w-3.5 h-3.5 text-orange-400" />
+                    <span>Product Formulation Photo / Image *</span>
                   </label>
-                  <select
-                    value={productForm.category}
-                    onChange={e => setProductForm({ ...productForm, category: e.target.value })}
-                    className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs"
-                  >
-                    <option value="Calcium Supplements">Calcium Supplements</option>
-                    <option value="Rumen & Gut Health">Rumen & Gut Health</option>
-                    <option value="Liver Tonics">Liver Tonics</option>
-                    <option value="Mineral Mixtures">Mineral Mixtures</option>
-                    <option value="Uterine & Fertility Boosters">Uterine & Fertility Boosters</option>
-                    <option value="Poultry Supplements">Poultry Supplements</option>
-                    <option value="Goat & Sheep Nutrition">Goat & Sheep Nutrition</option>
-                    <option value="Herbal Veterinary Products">Herbal Veterinary Products</option>
-                  </select>
+                  
+                  {/* Selector Tabs */}
+                  <div className="flex items-center gap-1 bg-slate-800 p-1 rounded-xl border border-slate-700 text-[10px]">
+                    <button
+                      type="button"
+                      onClick={() => setProductImageMode('upload')}
+                      className={`px-3 py-1 rounded-lg font-bold transition-all flex items-center gap-1 ${
+                        productImageMode === 'upload' ? 'bg-orange-500 text-white shadow-sm' : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      <Upload className="w-3 h-3" />
+                      <span>Upload File</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setProductImageMode('preset')}
+                      className={`px-3 py-1 rounded-lg font-bold transition-all flex items-center gap-1 ${
+                        productImageMode === 'preset' ? 'bg-orange-500 text-white shadow-sm' : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      <ImageIcon className="w-3 h-3" />
+                      <span>Preset Bottles</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setProductImageMode('url')}
+                      className={`px-3 py-1 rounded-lg font-bold transition-all flex items-center gap-1 ${
+                        productImageMode === 'url' ? 'bg-orange-500 text-white shadow-sm' : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      <Globe className="w-3 h-3" />
+                      <span>Web URL</span>
+                    </button>
+                  </div>
                 </div>
 
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
-                    Product Image
-                  </label>
-                  <select
-                    value={productForm.image}
-                    onChange={e => setProductForm({ ...productForm, image: e.target.value })}
-                    className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs"
-                  >
-                    <option value="/images/calcimex-gold.jpg">Calcimex Gold</option>
-                    <option value="/images/calcimex-gel.jpg">Calcimex Gel Advance</option>
-                    <option value="/images/rumen-mex.jpg">Rumen Mex</option>
-                    <option value="/images/animex-liv.jpg">Animex Liv</option>
-                    <option value="/images/utrimex.jpg">Utrimex Liquid</option>
-                    <option value="/images/milkymex-ds.jpg">Milkymex DS</option>
-                  </select>
+                <div className="flex flex-col sm:flex-row gap-4 items-center">
+                  {/* Visual Image Preview Box */}
+                  <div className="relative w-28 h-28 rounded-2xl bg-slate-900 border-2 border-dashed border-slate-700 flex items-center justify-center overflow-hidden flex-shrink-0 group shadow-inner">
+                    {productForm.image ? (
+                      <>
+                        <img
+                          src={productForm.image}
+                          alt="Product Preview"
+                          className="w-full h-full object-contain p-1.5"
+                          onError={(e) => { (e.target as any).src = '/images/calcimex-gold.jpg'; }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setProductForm(prev => ({ ...prev, image: '' }))}
+                          title="Remove Photo"
+                          className="absolute inset-0 bg-black/75 opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center text-rose-400 transition-opacity text-[10px] font-bold"
+                        >
+                          <Trash2 className="w-5 h-5 mb-1" />
+                          <span>Remove</span>
+                        </button>
+                      </>
+                    ) : (
+                      <div className="text-center p-2 text-slate-500">
+                        <ImageIcon className="w-8 h-8 mx-auto mb-1 text-slate-600" />
+                        <span className="text-[10px] block">No Photo</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Dynamic Mode Controller */}
+                  <div className="flex-1 w-full space-y-2">
+                    {productImageMode === 'upload' && (
+                      <div>
+                        <label className="flex flex-col items-center justify-center border-2 border-dashed border-orange-500/40 hover:border-orange-500 bg-orange-500/5 hover:bg-orange-500/10 rounded-2xl p-4 cursor-pointer transition-all">
+                          <Upload className="w-6 h-6 text-orange-400 mb-1.5 animate-bounce" />
+                          <span className="text-xs font-bold text-white text-center">
+                            Click to Select / Upload Photo from Computer or Mobile
+                          </span>
+                          <span className="text-[10px] text-slate-400 mt-1">
+                            PNG, JPG, WEBP formats supported (Maximum 5MB)
+                          </span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleProductImageFile}
+                            className="hidden"
+                          />
+                        </label>
+                        {productForm.image && productForm.image.startsWith('data:image') && (
+                          <div className="flex items-center gap-1.5 text-[11px] text-emerald-400 font-semibold mt-1.5">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Photo uploaded successfully from your device!</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {productImageMode === 'preset' && (
+                      <div>
+                        <select
+                          value={productForm.image}
+                          onChange={e => setProductForm({ ...productForm, image: e.target.value })}
+                          className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs"
+                        >
+                          <option value="/images/calcimex-gold.jpg">Calcimex Gold (Liquid Calcium Bottle)</option>
+                          <option value="/images/calcimex-gel.jpg">Calcimex Gel Advance (Calcium Gel Tube)</option>
+                          <option value="/images/rumen-mex.jpg">Rumen Mex (Gut & Rumen Health Bottle)</option>
+                          <option value="/images/animex-liv.jpg">Animex Liv (Herbal Liver Tonic Bottle)</option>
+                          <option value="/images/utrimex.jpg">Utrimex Liquid (Uterine Cleanser Bottle)</option>
+                          <option value="/images/milkymex-ds.jpg">Milkymex DS (Chelated Mineral Powder Jar)</option>
+                        </select>
+                        <p className="text-[10px] text-slate-400 mt-1">Select from standard Animex manufactured formulas catalog</p>
+                      </div>
+                    )}
+
+                    {productImageMode === 'url' && (
+                      <div>
+                        <input
+                          type="url"
+                          placeholder="https://example.com/product-image.jpg"
+                          value={productForm.image}
+                          onChange={e => setProductForm({ ...productForm, image: e.target.value })}
+                          className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs focus:ring-2 focus:ring-orange-500"
+                        />
+                        <p className="text-[10px] text-slate-400 mt-1">Paste online image link directly</p>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -2184,6 +2337,38 @@ export const App: React.FC = () => {
                   onChange={e => setBlogForm({ ...blogForm, excerpt: e.target.value })}
                   className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs"
                 />
+              </div>
+
+              {/* Blog Cover Image Uploader */}
+              <div className="bg-slate-950/70 p-3.5 rounded-2xl border border-slate-800 space-y-2.5">
+                <label className="block text-[11px] font-bold text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                  <Camera className="w-3.5 h-3.5 text-purple-400" />
+                  <span>Article Cover Photo / Infographic</span>
+                </label>
+                <div className="flex items-center gap-3">
+                  <div className="w-16 h-16 rounded-xl bg-slate-900 border border-slate-700 overflow-hidden flex items-center justify-center shrink-0">
+                    {blogForm.coverImage ? (
+                      <img
+                        src={blogForm.coverImage}
+                        alt="Blog Cover"
+                        className="w-full h-full object-cover"
+                        onError={(e) => { (e.target as any).src = '/images/calcimex-gold.jpg'; }}
+                      />
+                    ) : (
+                      <ImageIcon className="w-6 h-6 text-slate-600" />
+                    )}
+                  </div>
+                  <label className="flex-1 flex flex-col items-center justify-center border border-dashed border-purple-500/40 hover:border-purple-500 bg-purple-500/5 hover:bg-purple-500/10 rounded-xl p-3 cursor-pointer transition-all">
+                    <Upload className="w-4 h-4 text-purple-400 mb-1" />
+                    <span className="text-xs font-bold text-white">Upload Article Cover Image</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleBlogImageFile}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
