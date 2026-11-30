@@ -278,7 +278,7 @@ export const App: React.FC = () => {
       ) {
         setIsAuthenticated(true);
         localStorage.setItem('animex_admin_auth', 'true');
-        showToast('Welcome Pratik Rahane! Connected to Neon Cloud Database.');
+        showToast('Welcome Pratik Rahane & Karan Rahane! Connected to Neon Cloud Database.');
       } else {
         setLoginError('Invalid credentials. Please enter authorized Administrator credentials.');
       }
@@ -967,16 +967,30 @@ export const App: React.FC = () => {
 
         {/* Sidebar Footer with Live Connection & Logout */}
         <div className="p-4 border-t border-slate-800/80 bg-slate-950/60">
-          <div className="flex items-center gap-3 mb-3.5 px-2">
-            <div className="w-9 h-9 rounded-xl bg-orange-500/20 border border-orange-500/30 flex items-center justify-center text-orange-400 font-bold text-xs">
-              PR
+          <div className="mb-3 px-1 space-y-2">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-orange-500/20 border border-orange-500/30 flex items-center justify-center text-orange-400 font-bold text-[11px] shrink-0">
+                PR
+              </div>
+              <div className="overflow-hidden">
+                <p className="text-xs font-extrabold text-white truncate">Pratik Haridas Rahane</p>
+                <p className="text-[10px] text-orange-400 font-semibold">Director (Owner)</p>
+              </div>
             </div>
-            <div className="overflow-hidden">
-              <p className="text-xs font-extrabold text-white truncate">Pratik Haridas Rahane</p>
-              <p className="text-[10px] text-emerald-400 font-semibold flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                Director (Owner Active)
-              </p>
+
+            <div className="flex items-center gap-2.5 pt-1.5 border-t border-slate-800/80">
+              <div className="w-8 h-8 rounded-xl bg-sky-500/20 border border-sky-500/30 flex items-center justify-center text-sky-400 font-bold text-[11px] shrink-0">
+                KR
+              </div>
+              <div className="overflow-hidden">
+                <p className="text-xs font-extrabold text-white truncate">Karan Vijay Rahane</p>
+                <p className="text-[10px] text-sky-400 font-semibold">Director (Owner)</p>
+              </div>
+            </div>
+
+            <div className="pt-1 flex items-center justify-center gap-1.5 text-[10px] text-emerald-400 font-semibold">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              <span>Authorized Directors Active</span>
             </div>
           </div>
 
