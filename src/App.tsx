@@ -350,7 +350,7 @@ export const App: React.FC = () => {
         dosage: productForm.dosage,
         image: productForm.image,
         targetAnimals: productForm.targetAnimals,
-        isFeatured: false,
+        isFeatured: true,
         isBestSeller: true,
         variants: ['1 Litre', '5 Litre'],
         benefits: ['Boosts veterinary stamina', 'Increases milk and reproduction yield'],
