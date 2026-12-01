@@ -1891,13 +1891,27 @@ export const App: React.FC = () => {
                   <p className="text-xs text-slate-400">Total {subscribers.length} customer emails collected from website footer</p>
                 </div>
 
-                <button
-                  onClick={() => exportCSV('subscribers')}
-                  className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold border border-slate-700 transition-all"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>Export CSV</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-3">
+                  {subscribers.length > 0 && (
+                    <a
+                      href={`https://mail.google.com/mail/?view=cm&fs=1&bcc=${encodeURIComponent(subscribers.map(s => s.email).join(','))}&su=${encodeURIComponent('ANIMEX Animal Health Care — New Products & Offers')}&body=${encodeURIComponent('Namaskar,\n\nCheck out our latest veterinary formulations & offers from ANIMEX ANIMAL HEALTH CARE PRIVATE LIMITED:\nhttps://animex-animal-health-care-private-limited.vercel.app/\n\nHelpline / WhatsApp: +91 8999323908\n')}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-600 hover:from-purple-600 hover:to-indigo-700 text-white text-xs font-bold shadow-lg shadow-purple-500/25 transition-all"
+                    >
+                      <Send className="w-4 h-4" />
+                      <span>Send Bulk Update via Gmail</span>
+                    </a>
+                  )}
+
+                  <button
+                    onClick={() => exportCSV('subscribers')}
+                    className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold border border-slate-700 transition-all"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Export CSV</span>
+                  </button>
+                </div>
               </div>
 
               <div className="bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden shadow-xl">
@@ -1926,9 +1940,11 @@ export const App: React.FC = () => {
                         <td className="py-4 px-5 text-right">
                           <div className="flex items-center justify-end gap-2">
                             <a
-                              href={`mailto:${s.email}?subject=${encodeURIComponent('ANIMEX Animal Health Care Updates')}`}
-                              title="Send Email"
-                              className="p-1.5 rounded-lg bg-slate-800 hover:text-purple-400 text-slate-400"
+                              href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(s.email)}&su=${encodeURIComponent('ANIMEX Animal Health Care Updates')}&body=${encodeURIComponent('Namaskar,\n\nThank you for subscribing to ANIMEX ANIMAL HEALTH CARE PRIVATE LIMITED.\n\nVisit our product catalog: https://animex-animal-health-care-private-limited.vercel.app/\n\nRegards,\nANIMEX Team (+91 8999323908)')}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title="Send Email via Gmail"
+                              className="p-1.5 rounded-lg bg-slate-800 hover:bg-purple-500/20 hover:text-purple-400 text-slate-400 transition-all"
                             >
                               <Mail className="w-4 h-4" />
                             </a>
