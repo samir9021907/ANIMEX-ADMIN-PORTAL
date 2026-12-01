@@ -234,21 +234,38 @@ export const App: React.FC = () => {
     }
   };
 
-  // Toast System
+  // Toast & Live Sync System
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [dealerErrors, setDealerErrors] = useState<Record<string, string>>({});
   const showToast = (message: string, type: 'success' | 'error' = 'success') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 3500);
   };
 
-  // Live DB Fetch on Load
+  // Live DB Fetch on Load, Tab Switch, Focus & 15s Auto-Sync
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    loadLiveData();
+
+    const onFocus = () => loadLiveData();
+    window.addEventListener('focus', onFocus);
+    const intervalId = window.setInterval(loadLiveData, 15000);
+
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      window.clearInterval(intervalId);
+    };
+  }, [isAuthenticated]);
+
   useEffect(() => {
     if (isAuthenticated) {
       loadLiveData();
     }
-  }, [isAuthenticated]);
+  }, [activeNav]);
 
   const loadLiveData = async () => {
+    setIsSyncing(true);
     try {
       const [prodsData, dealersData, enqsData, diseasesData, blogsData] = await Promise.all([
         getProducts(),
@@ -264,6 +281,8 @@ export const App: React.FC = () => {
       if (blogsData && Array.isArray(blogsData) && blogsData.length > 0) setBlogs(blogsData);
     } catch (err) {
       console.warn('API sync fallback active:', err);
+    } finally {
+      setIsSyncing(false);
     }
   };
 
@@ -451,13 +470,27 @@ export const App: React.FC = () => {
   // ==========================================
   // DEALER CRUD OPERATIONS
   // ==========================================
+  const INDIAN_STATES = [
+    'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Delhi',
+    'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jammu & Kashmir', 'Jharkhand',
+    'Karnataka', 'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya',
+    'Mizoram', 'Nagaland', 'Odisha', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu',
+    'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal'
+  ];
+
+  const extractPhoneDigits = (val: string) => {
+    const d = val.replace(/\D/g, '');
+    return d.length === 12 && d.startsWith('91') ? d.slice(2) : d.slice(0, 10);
+  };
+
   const openDealerModal = (dealer?: Dealer) => {
+    setDealerErrors({});
     if (dealer) {
       setEditingDealer(dealer);
       setDealerForm({
         firmName: dealer.firmName,
         contactName: dealer.contactName,
-        phone: dealer.phone,
+        phone: extractPhoneDigits(dealer.phone),
         email: dealer.email || '',
         district: dealer.district,
         state: dealer.state || 'Maharashtra',
@@ -482,45 +515,71 @@ export const App: React.FC = () => {
 
   const handleSaveDealer = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!dealerForm.firmName || !dealerForm.phone) {
-      alert('Please fill firm name and phone number');
-      return;
+    const errs: Record<string, string> = {};
+    const digits = extractPhoneDigits(dealerForm.phone);
+
+    if (!dealerForm.firmName.trim() || dealerForm.firmName.trim().length < 3) {
+      errs.firmName = 'Firm / Store name must be at least 3 characters.';
+    }
+    if (!dealerForm.contactName.trim() || dealerForm.contactName.trim().length < 3) {
+      errs.contactName = 'Contact person name must be letters only (min 3 chars).';
+    }
+    if (!/^[6-9]\d{9}$/.test(digits)) {
+      errs.phone = 'Enter valid 10-digit mobile number starting with 6-9.';
+    }
+    if (dealerForm.email.trim() && !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(dealerForm.email.trim())) {
+      errs.email = 'Enter a valid email address (e.g. store@gmail.com).';
+    }
+    if (!dealerForm.district.trim() || dealerForm.district.trim().length < 2) {
+      errs.district = 'Enter valid District name (letters only).';
+    }
+    if (!dealerForm.state.trim()) {
+      errs.state = 'Please select a State.';
+    }
+    if (!dealerForm.address.trim() || dealerForm.address.trim().length < 10) {
+      errs.address = 'Enter complete address (min 10 characters).';
     }
 
+    setDealerErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
+    const cleanDealerPayload = {
+      firmName: dealerForm.firmName.trim(),
+      contactName: dealerForm.contactName.trim(),
+      phone: `+91 ${digits}`,
+      email: dealerForm.email.trim(),
+      district: dealerForm.district.trim(),
+      state: dealerForm.state.trim(),
+      address: dealerForm.address.trim(),
+      status: dealerForm.status,
+    };
+
     if (editingDealer) {
-      const updated: Dealer = { ...editingDealer, ...dealerForm };
+      const updated: Dealer = { ...editingDealer, ...cleanDealerPayload };
       const nextList = dealers.map(d => d.id === editingDealer.id ? updated : d);
       setDealers(nextList);
       broadcastLiveUpdate('animex_live_dealers', nextList);
-      showToast(`Dealer "${dealerForm.firmName}" updated successfully!`);
+      showToast(`Dealer "${cleanDealerPayload.firmName}" updated successfully!`);
     } else {
       const newDealer: Dealer = {
         id: `dlr-${Date.now()}`,
-        firmName: dealerForm.firmName,
-        contactName: dealerForm.contactName,
-        phone: dealerForm.phone,
-        email: dealerForm.email,
-        district: dealerForm.district,
-        state: dealerForm.state,
-        address: dealerForm.address,
-        status: dealerForm.status
+        ...cleanDealerPayload
       };
       const nextList = [newDealer, ...dealers];
       setDealers(nextList);
       broadcastLiveUpdate('animex_live_dealers', nextList);
       await registerDealerApi(newDealer);
-      showToast(`New stockist "${dealerForm.firmName}" added to network!`);
+      showToast(`New stockist "${cleanDealerPayload.firmName}" added to network!`);
     }
     setIsDealerModalOpen(false);
   };
 
-  const handleToggleDealerStatus = async (id: string, currentStatus: string) => {
-    const nextStatus = currentStatus === 'APPROVED' ? 'REJECTED' : 'APPROVED';
-    const nextList = dealers.map(d => d.id === id ? { ...d, status: nextStatus as any } : d);
+  const handleSetDealerStatus = async (id: string, nextStatus: 'APPROVED' | 'REJECTED') => {
+    const nextList = dealers.map(d => d.id === id ? { ...d, status: nextStatus } : d);
     setDealers(nextList);
     broadcastLiveUpdate('animex_live_dealers', nextList);
     await updateDealerStatusApi(id, nextStatus);
-    showToast(`Dealer status changed to ${nextStatus}!`);
+    showToast(`Dealer status updated to ${nextStatus}!`);
   };
 
   const handleDeleteDealer = async (id: string, firmName: string) => {
@@ -717,12 +776,17 @@ export const App: React.FC = () => {
     return matchSearch && matchCat;
   });
 
-  // Filtered Dealers
-  const filteredDealers = dealers.filter(d => {
-    return d.firmName.toLowerCase().includes(dealerSearch.toLowerCase()) ||
-           d.district.toLowerCase().includes(dealerSearch.toLowerCase()) ||
-           d.phone.includes(dealerSearch);
-  });
+  // Filtered Dealers (Pending applications always shown at top)
+  const filteredDealers = dealers
+    .filter(d => {
+      return d.firmName.toLowerCase().includes(dealerSearch.toLowerCase()) ||
+             d.district.toLowerCase().includes(dealerSearch.toLowerCase()) ||
+             d.phone.includes(dealerSearch);
+    })
+    .sort((a, b) => {
+      const rank: Record<string, number> = { PENDING: 0, APPROVED: 1, REJECTED: 2 };
+      return (rank[a.status] ?? 3) - (rank[b.status] ?? 3);
+    });
 
   // Filtered Enquiries
   const filteredEnquiries = enquiries.filter(e => {
@@ -1101,7 +1165,7 @@ export const App: React.FC = () => {
               title="Refresh Data from Neon Cloud DB"
               className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition-all border border-slate-700"
             >
-              <RefreshCw className="w-4 h-4" />
+              <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin text-orange-400' : ''}`} />
             </button>
           </div>
         </header>
@@ -1141,14 +1205,22 @@ export const App: React.FC = () => {
                   <p className="text-[11px] text-emerald-400 font-semibold mt-1">Live in Neon Database</p>
                 </div>
 
-                <div className="p-5 rounded-2xl bg-slate-900/90 border border-slate-800 shadow-lg">
+                <div
+                  onClick={() => setActiveNav('dealers')}
+                  className="p-5 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-sky-500/40 cursor-pointer shadow-lg transition-all"
+                >
                   <div className="flex items-center justify-between text-slate-400 mb-2">
                     <span className="text-xs font-bold uppercase tracking-wider">Authorized Stockists</span>
                     <Users className="w-5 h-5 text-sky-400" />
                   </div>
                   <div className="text-3xl font-black text-white">{dealers.length}</div>
-                  <p className="text-[11px] text-slate-400 font-semibold mt-1">
-                    {dealers.filter(d => d.status === 'APPROVED').length} Approved Distributors
+                  <p className="text-[11px] font-semibold mt-1">
+                    <span className="text-slate-400">{dealers.filter(d => d.status === 'APPROVED').length} Approved</span>
+                    {dealers.filter(d => d.status === 'PENDING').length > 0 && (
+                      <span className="text-amber-400 ml-2 font-bold">
+                        • {dealers.filter(d => d.status === 'PENDING').length} Pending Approval
+                      </span>
+                    )}
                   </p>
                 </div>
 
@@ -1433,23 +1505,31 @@ export const App: React.FC = () => {
                             <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold border ${
                               d.status === 'APPROVED'
                                 ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                                : d.status === 'PENDING'
+                                ? 'bg-amber-500/15 text-amber-300 border-amber-500/30 animate-pulse'
                                 : 'bg-rose-500/10 text-rose-400 border-rose-500/20'
                             }`}>
-                              {d.status}
+                              {d.status === 'PENDING' ? 'PENDING APPROVAL' : d.status}
                             </span>
                           </td>
                           <td className="py-4 px-5 text-right">
                             <div className="flex items-center justify-end gap-2">
-                              <button
-                                onClick={() => handleToggleDealerStatus(d.id, d.status)}
-                                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                                  d.status === 'APPROVED'
-                                    ? 'bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 border border-rose-500/30'
-                                    : 'bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 border border-emerald-500/30'
-                                }`}
-                              >
-                                {d.status === 'APPROVED' ? 'Revoke / Reject' : 'Approve Dealer'}
-                              </button>
+                              {d.status !== 'APPROVED' && (
+                                <button
+                                  onClick={() => handleSetDealerStatus(d.id, 'APPROVED')}
+                                  className="px-3 py-1.5 rounded-xl text-xs font-bold transition-all bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 border border-emerald-500/30"
+                                >
+                                  Approve Dealer
+                                </button>
+                              )}
+                              {d.status !== 'REJECTED' && (
+                                <button
+                                  onClick={() => handleSetDealerStatus(d.id, 'REJECTED')}
+                                  className="px-3 py-1.5 rounded-xl text-xs font-bold transition-all bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 border border-rose-500/30"
+                                >
+                                  {d.status === 'APPROVED' ? 'Revoke' : 'Reject'}
+                                </button>
+                              )}
 
                               <button
                                 onClick={() => openDealerModal(d)}
@@ -2393,88 +2473,155 @@ export const App: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleSaveDealer} className="space-y-4">
+            <form onSubmit={handleSaveDealer} noValidate className="space-y-4">
               <div>
                 <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
                   Medical Store / Firm Name *
                 </label>
                 <input
                   type="text"
-                  required
+                  maxLength={80}
                   placeholder="e.g. Sai Krupa Veterinary Agro Agency"
                   value={dealerForm.firmName}
-                  onChange={e => setDealerForm({ ...dealerForm, firmName: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs"
+                  onChange={e => {
+                    setDealerForm({ ...dealerForm, firmName: e.target.value });
+                    if (dealerErrors.firmName) setDealerErrors(prev => ({ ...prev, firmName: '' }));
+                  }}
+                  className={`w-full px-3.5 py-2.5 bg-slate-800 border text-white rounded-xl text-xs ${
+                    dealerErrors.firmName ? 'border-rose-500' : 'border-slate-700'
+                  }`}
                 />
+                {dealerErrors.firmName && <p className="text-[10px] text-rose-400 mt-1">{dealerErrors.firmName}</p>}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
-                    Contact Person Name
+                    Contact Person Name * (Letters Only)
                   </label>
                   <input
                     type="text"
+                    maxLength={60}
                     placeholder="e.g. Ramesh Patil"
                     value={dealerForm.contactName}
-                    onChange={e => setDealerForm({ ...dealerForm, contactName: e.target.value })}
-                    className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs"
+                    onChange={e => {
+                      setDealerForm({ ...dealerForm, contactName: e.target.value.replace(/[0-9!@#$%^&*()_+=[\]{};:"\\|<>/?~`]/g, '') });
+                      if (dealerErrors.contactName) setDealerErrors(prev => ({ ...prev, contactName: '' }));
+                    }}
+                    className={`w-full px-3.5 py-2.5 bg-slate-800 border text-white rounded-xl text-xs ${
+                      dealerErrors.contactName ? 'border-rose-500' : 'border-slate-700'
+                    }`}
                   />
+                  {dealerErrors.contactName && <p className="text-[10px] text-rose-400 mt-1">{dealerErrors.contactName}</p>}
                 </div>
 
                 <div>
                   <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
-                    Contact Phone *
+                    Contact Phone * (10 Digits)
                   </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="+91 98765 43210"
-                    value={dealerForm.phone}
-                    onChange={e => setDealerForm({ ...dealerForm, phone: e.target.value })}
-                    className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs font-mono"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
-                    District
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Ahmednagar / Pune"
-                    value={dealerForm.district}
-                    onChange={e => setDealerForm({ ...dealerForm, district: e.target.value })}
-                    className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
-                    State
-                  </label>
-                  <input
-                    type="text"
-                    value={dealerForm.state}
-                    onChange={e => setDealerForm({ ...dealerForm, state: e.target.value })}
-                    className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs"
-                  />
+                  <div className={`flex items-center bg-slate-800 border rounded-xl overflow-hidden ${
+                    dealerErrors.phone ? 'border-rose-500' : 'border-slate-700'
+                  }`}>
+                    <span className="px-2.5 py-2.5 bg-slate-700/70 text-slate-300 text-xs font-bold border-r border-slate-700">+91</span>
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
+                      placeholder="9876543210"
+                      value={dealerForm.phone}
+                      onChange={e => {
+                        setDealerForm({ ...dealerForm, phone: e.target.value.replace(/\D/g, '').slice(0, 10) });
+                        if (dealerErrors.phone) setDealerErrors(prev => ({ ...prev, phone: '' }));
+                      }}
+                      className="w-full px-3 py-2.5 bg-transparent text-white text-xs font-mono outline-none"
+                    />
+                  </div>
+                  {dealerErrors.phone && <p className="text-[10px] text-rose-400 mt-1">{dealerErrors.phone}</p>}
                 </div>
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
-                  Full Shop / Warehouse Address
+                  Email Address
+                </label>
+                <input
+                  type="email"
+                  maxLength={80}
+                  placeholder="e.g. dealer@gmail.com"
+                  value={dealerForm.email}
+                  onChange={e => {
+                    setDealerForm({ ...dealerForm, email: e.target.value.replace(/\s+/g, '').toLowerCase() });
+                    if (dealerErrors.email) setDealerErrors(prev => ({ ...prev, email: '' }));
+                  }}
+                  className={`w-full px-3.5 py-2.5 bg-slate-800 border text-white rounded-xl text-xs ${
+                    dealerErrors.email ? 'border-rose-500' : 'border-slate-700'
+                  }`}
+                />
+                {dealerErrors.email && <p className="text-[10px] text-rose-400 mt-1">{dealerErrors.email}</p>}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
+                    District * (Letters Only)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={50}
+                    placeholder="e.g. Ahmednagar / Pune"
+                    value={dealerForm.district}
+                    onChange={e => {
+                      setDealerForm({ ...dealerForm, district: e.target.value.replace(/[0-9!@#$%^&*()_+=[\]{};:"\\|<>/?~`]/g, '') });
+                      if (dealerErrors.district) setDealerErrors(prev => ({ ...prev, district: '' }));
+                    }}
+                    className={`w-full px-3.5 py-2.5 bg-slate-800 border text-white rounded-xl text-xs ${
+                      dealerErrors.district ? 'border-rose-500' : 'border-slate-700'
+                    }`}
+                  />
+                  {dealerErrors.district && <p className="text-[10px] text-rose-400 mt-1">{dealerErrors.district}</p>}
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
+                    State *
+                  </label>
+                  <select
+                    value={dealerForm.state}
+                    onChange={e => {
+                      setDealerForm({ ...dealerForm, state: e.target.value });
+                      if (dealerErrors.state) setDealerErrors(prev => ({ ...prev, state: '' }));
+                    }}
+                    className={`w-full px-3.5 py-2.5 bg-slate-800 border text-white rounded-xl text-xs ${
+                      dealerErrors.state ? 'border-rose-500' : 'border-slate-700'
+                    }`}
+                  >
+                    <option value="">-- Select State --</option>
+                    {INDIAN_STATES.map(st => (
+                      <option key={st} value={st}>{st}</option>
+                    ))}
+                  </select>
+                  {dealerErrors.state && <p className="text-[10px] text-rose-400 mt-1">{dealerErrors.state}</p>}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
+                  Full Shop / Warehouse Address *
                 </label>
                 <textarea
                   rows={2}
+                  maxLength={250}
                   placeholder="e.g. Main Market, Near APMC Market Yard..."
                   value={dealerForm.address}
-                  onChange={e => setDealerForm({ ...dealerForm, address: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs"
+                  onChange={e => {
+                    setDealerForm({ ...dealerForm, address: e.target.value });
+                    if (dealerErrors.address) setDealerErrors(prev => ({ ...prev, address: '' }));
+                  }}
+                  className={`w-full px-3.5 py-2.5 bg-slate-800 border text-white rounded-xl text-xs ${
+                    dealerErrors.address ? 'border-rose-500' : 'border-slate-700'
+                  }`}
                 />
+                {dealerErrors.address && <p className="text-[10px] text-rose-400 mt-1">{dealerErrors.address}</p>}
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">

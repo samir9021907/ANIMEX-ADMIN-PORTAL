@@ -24,7 +24,7 @@ export const getProducts = async (filters?: {
     if (filters?.category && filters.category !== 'ALL') params.append('category', filters.category);
     if (filters?.disease && filters.disease !== 'ALL') params.append('disease', filters.disease);
 
-    const res = await fetch(`${API_BASE_URL}/products?${params.toString()}`);
+    const res = await fetch(`${API_BASE_URL}/products?${params.toString()}`, { cache: 'no-store' });
     if (res.ok) {
       const data = await res.json();
       const list = Array.isArray(data) ? data : data.data;
@@ -92,7 +92,7 @@ export const getDealers = async (filters?: { state?: string; district?: string }
     if (filters?.state) params.append('state', filters.state);
     if (filters?.district) params.append('district', filters.district);
 
-    const res = await fetch(`${API_BASE_URL}/dealers?${params.toString()}`);
+    const res = await fetch(`${API_BASE_URL}/dealers?${params.toString()}`, { cache: 'no-store' });
     if (res.ok) {
       const data = await res.json();
       const list = Array.isArray(data) ? data : data.data;
@@ -156,7 +156,7 @@ export const deleteDealerApi = async (id: string) => {
 // ─── ENQUIRIES ────────────────────────────────────────────────────────────
 export const getEnquiries = async () => {
   try {
-    const res = await fetch(`${API_BASE_URL}/enquiries`);
+    const res = await fetch(`${API_BASE_URL}/enquiries`, { cache: 'no-store' });
     if (res.ok) {
       const data = await res.json();
       const list = Array.isArray(data) ? data : data.data;
