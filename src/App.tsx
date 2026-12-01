@@ -1894,7 +1894,7 @@ export const App: React.FC = () => {
                 <div className="flex flex-wrap items-center gap-3">
                   {subscribers.length > 0 && (
                     <a
-                      href={`https://mail.google.com/mail/?view=cm&fs=1&bcc=${encodeURIComponent(subscribers.map(s => s.email).join(','))}&su=${encodeURIComponent('ANIMEX Animal Health Care — New Products & Offers')}&body=${encodeURIComponent('Namaskar,\n\nCheck out our latest veterinary formulations & offers from ANIMEX ANIMAL HEALTH CARE PRIVATE LIMITED:\nhttps://animex-animal-health-care-private-limited.vercel.app/\n\nHelpline / WhatsApp: +91 8999323908\n')}`}
+                      href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(companySettings.email || 'animexanimalhealthcare@gmail.com')}&bcc=${encodeURIComponent(subscribers.map(s => s.email).join(','))}&su=${encodeURIComponent('ANIMEX Animal Health Care — New Products & Offers')}&body=${encodeURIComponent('Namaskar,\n\nCheck out our latest veterinary formulations & offers from ANIMEX ANIMAL HEALTH CARE PRIVATE LIMITED:\nhttps://animex-animal-health-care-private-limited.vercel.app/\n\nHelpline / WhatsApp: +91 8999323908\n')}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-600 hover:from-purple-600 hover:to-indigo-700 text-white text-xs font-bold shadow-lg shadow-purple-500/25 transition-all"
