@@ -125,10 +125,26 @@ export const App: React.FC = () => {
     return BLOGS as any;
   });
 
-  const [subscribers, setSubscribers] = useState<{ id: string; email: string; date: string; status: string }[]>([
-    { id: 'sub-1', email: 'kopargaon.vet.store@gmail.com', date: '05-08-2026', status: 'SUBSCRIBED' },
-    { id: 'sub-2', email: 'mahalaxmi.dairy.farm@gmail.com', date: '04-08-2026', status: 'SUBSCRIBED' }
-  ]);
+  const [subscribers, setSubscribers] = useState<{ id: string; email: string; date: string; status: string }[]>(() => {
+    const defaults = [
+      { id: 'sub-1', email: 'kopargaon.vet.store@gmail.com', date: '05-08-2026', status: 'SUBSCRIBED' },
+      { id: 'sub-2', email: 'mahalaxmi.dairy.farm@gmail.com', date: '04-08-2026', status: 'SUBSCRIBED' }
+    ];
+    try {
+      const saved = JSON.parse(localStorage.getItem('animex_newsletter_subscribers') || '[]');
+      if (Array.isArray(saved) && saved.length > 0) {
+        const mapped = saved.map((s: any, idx: number) => ({
+          id: s.id || `sub-local-${idx}`,
+          email: s.email,
+          date: s.date || new Date().toLocaleDateString('en-IN'),
+          status: s.status || 'SUBSCRIBED'
+        }));
+        const seen = new Set(mapped.map((m: any) => m.email?.toLowerCase()));
+        return [...mapped, ...defaults.filter(d => !seen.has(d.email.toLowerCase()))];
+      }
+    } catch (e) {}
+    return defaults;
+  });
 
   const [companySettings, setCompanySettings] = useState({
     tollFree: '1800-123-4567',
@@ -276,7 +292,25 @@ export const App: React.FC = () => {
       ]);
       if (prodsData && Array.isArray(prodsData) && prodsData.length > 0) setProducts(prodsData);
       if (dealersData && Array.isArray(dealersData) && dealersData.length > 0) setDealers(dealersData);
-      if (enqsData && Array.isArray(enqsData) && enqsData.length > 0) setEnquiries(enqsData);
+      if (enqsData && Array.isArray(enqsData) && enqsData.length > 0) {
+        const realEnquiries = enqsData.filter((e: any) => e.message !== 'FOOTER_NEWSLETTER_SUBSCRIPTION');
+        const liveLeads = enqsData
+          .filter((e: any) => e.message === 'FOOTER_NEWSLETTER_SUBSCRIPTION' && e.email)
+          .map((e: any) => ({
+            id: e.id,
+            email: e.email,
+            date: e.createdAt ? String(e.createdAt).split('T')[0] : new Date().toLocaleDateString('en-IN'),
+            status: 'SUBSCRIBED'
+          }));
+
+        if (realEnquiries.length > 0) setEnquiries(realEnquiries);
+        if (liveLeads.length > 0) {
+          setSubscribers(prev => {
+            const seen = new Set(liveLeads.map((l: any) => l.email.toLowerCase()));
+            return [...liveLeads, ...prev.filter(p => !seen.has(p.email.toLowerCase()))];
+          });
+        }
+      }
       if (diseasesData && Array.isArray(diseasesData) && diseasesData.length > 0) setDiseases(diseasesData);
       if (blogsData && Array.isArray(blogsData) && blogsData.length > 0) setBlogs(blogsData);
     } catch (err) {
@@ -1586,7 +1620,10 @@ export const App: React.FC = () => {
                     <tbody className="divide-y divide-slate-800/60">
                       {filteredEnquiries.map(e => (
                         <tr key={e.id} className="hover:bg-slate-800/40 transition-colors">
-                          <td className="py-4 px-5 font-bold text-white text-xs">{e.name}</td>
+                          <td className="py-4 px-5">
+                            <span className="font-bold text-white text-xs block">{e.name}</span>
+                            {e.email && <span className="text-[10px] text-slate-400">{e.email}</span>}
+                          </td>
                           <td className="py-4 px-4">
                             <a href={`tel:${e.phone}`} className="text-orange-400 font-mono text-[11px] font-bold hover:underline flex items-center gap-1.5">
                               <Phone className="w-3.5 h-3.5" />
@@ -1887,15 +1924,28 @@ export const App: React.FC = () => {
                           </span>
                         </td>
                         <td className="py-4 px-5 text-right">
-                          <button
-                            onClick={() => {
-                              setSubscribers(subscribers.filter(x => x.id !== s.id));
-                              showToast('Subscriber removed.', 'error');
-                            }}
-                            className="p-1.5 rounded-lg bg-slate-800 hover:text-rose-400 text-slate-400"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          <div className="flex items-center justify-end gap-2">
+                            <a
+                              href={`mailto:${s.email}?subject=${encodeURIComponent('ANIMEX Animal Health Care Updates')}`}
+                              title="Send Email"
+                              className="p-1.5 rounded-lg bg-slate-800 hover:text-purple-400 text-slate-400"
+                            >
+                              <Mail className="w-4 h-4" />
+                            </a>
+                            <button
+                              onClick={async () => {
+                                setSubscribers(prev => prev.filter(x => x.id !== s.id));
+                                if (!s.id.startsWith('sub-')) {
+                                  await deleteEnquiryApi(s.id);
+                                }
+                                showToast('Subscriber removed.', 'error');
+                              }}
+                              title="Remove Subscriber"
+                              className="p-1.5 rounded-lg bg-slate-800 hover:text-rose-400 text-slate-400"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
