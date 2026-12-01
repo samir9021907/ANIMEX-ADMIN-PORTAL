@@ -151,11 +151,11 @@ export const App: React.FC = () => {
   const [productForm, setProductForm] = useState({
     title: '',
     sku: '',
-    category: 'Calcium Supplements',
+    category: '',
     summary: '',
     description: '',
     dosage: '',
-    image: '/images/calcimex-gold.jpg',
+    image: '',
     targetAnimals: ['COW', 'BUFFALO'] as AnimalType[],
   });
 
@@ -305,19 +305,27 @@ export const App: React.FC = () => {
         summary: prod.summary || '',
         description: prod.description || '',
         dosage: prod.dosage || '',
-        image: prod.image || '/images/calcimex-gold.jpg',
+        image: prod.image || '',
         targetAnimals: prod.targetAnimals || ['COW'],
       });
+      if (prod.image?.startsWith('/images/')) {
+        setProductImageMode('preset');
+      } else if (prod.image?.startsWith('http')) {
+        setProductImageMode('url');
+      } else {
+        setProductImageMode('upload');
+      }
     } else {
       setEditingProduct(null);
+      setProductImageMode('upload');
       setProductForm({
         title: '',
         sku: `AMX-VET-${Math.floor(100 + Math.random() * 900)}`,
-        category: 'Calcium Supplements',
+        category: '',
         summary: '',
         description: '',
         dosage: '',
-        image: '/images/calcimex-gold.jpg',
+        image: '',
         targetAnimals: ['COW', 'BUFFALO'],
       });
     }
@@ -326,8 +334,12 @@ export const App: React.FC = () => {
 
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!productForm.title || !productForm.sku) {
-      alert('Please fill product title and SKU');
+    if (!productForm.title.trim() || !productForm.sku.trim() || !productForm.category.trim()) {
+      showToast('Please fill Product Title, SKU Code, and Category.', 'error');
+      return;
+    }
+    if (!productForm.image.trim()) {
+      showToast('Please upload or select a Product Photo before publishing.', 'error');
       return;
     }
 
@@ -1202,7 +1214,7 @@ export const App: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-2 w-full md:w-auto overflow-x-auto pb-1 md:pb-0">
-                  {['ALL', 'Calcium Supplements', 'Rumen & Gut Health', 'Liver Tonics', 'Uterine & Fertility Boosters'].map(cat => (
+                  {['ALL', ...Array.from(new Set(products.map(p => p.category).filter(Boolean)))].map(cat => (
                     <button
                       key={cat}
                       onClick={() => setSelectedCategory(cat)}
@@ -1866,22 +1878,42 @@ export const App: React.FC = () => {
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
-                  Product Category
+                  Product Category * (Type Custom or Pick Below)
                 </label>
-                <select
+                <input
+                  type="text"
+                  required
+                  placeholder="Type category name or click a suggestion below..."
                   value={productForm.category}
                   onChange={e => setProductForm({ ...productForm, category: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs"
-                >
-                  <option value="Calcium Supplements">Calcium Supplements</option>
-                  <option value="Rumen & Gut Health">Rumen & Gut Health</option>
-                  <option value="Liver Tonics">Liver Tonics</option>
-                  <option value="Mineral Mixtures">Mineral Mixtures</option>
-                  <option value="Uterine & Fertility Boosters">Uterine & Fertility Boosters</option>
-                  <option value="Poultry Supplements">Poultry Supplements</option>
-                  <option value="Goat & Sheep Nutrition">Goat & Sheep Nutrition</option>
-                  <option value="Herbal Veterinary Products">Herbal Veterinary Products</option>
-                </select>
+                  className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-orange-500"
+                />
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {Array.from(new Set([
+                    'Calcium Supplements',
+                    'Rumen & Gut Health',
+                    'Liver Tonics',
+                    'Mineral Mixtures',
+                    'Uterine & Fertility Boosters',
+                    'Poultry Supplements',
+                    'Goat & Sheep Nutrition',
+                    'Herbal Veterinary Products',
+                    ...products.map(p => p.category).filter(Boolean)
+                  ])).map(cat => (
+                    <button
+                      type="button"
+                      key={cat}
+                      onClick={() => setProductForm({ ...productForm, category: cat })}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all border ${
+                        productForm.category === cat
+                          ? 'bg-orange-500 text-white border-orange-400 shadow-sm'
+                          : 'bg-slate-800/80 text-slate-400 hover:text-white border-slate-700'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {/* DEDICATED IMAGE UPLOADER COMPONENT */}
@@ -1936,7 +1968,6 @@ export const App: React.FC = () => {
                           src={productForm.image}
                           alt="Product Preview"
                           className="w-full h-full object-contain p-1.5"
-                          onError={(e) => { (e.target as any).src = '/images/calcimex-gold.jpg'; }}
                         />
                         <button
                           type="button"
@@ -1987,10 +2018,11 @@ export const App: React.FC = () => {
                     {productImageMode === 'preset' && (
                       <div>
                         <select
-                          value={productForm.image}
+                          value={productForm.image.startsWith('/images/') ? productForm.image : ''}
                           onChange={e => setProductForm({ ...productForm, image: e.target.value })}
                           className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs"
                         >
+                          <option value="">-- Select a Preset Bottle --</option>
                           <option value="/images/calcimex-gold.jpg">Calcimex Gold (Liquid Calcium Bottle)</option>
                           <option value="/images/calcimex-gel.jpg">Calcimex Gel Advance (Calcium Gel Tube)</option>
                           <option value="/images/rumen-mex.jpg">Rumen Mex (Gut & Rumen Health Bottle)</option>
@@ -2007,7 +2039,7 @@ export const App: React.FC = () => {
                         <input
                           type="url"
                           placeholder="https://example.com/product-image.jpg"
-                          value={productForm.image}
+                          value={productForm.image.startsWith('data:image') || productForm.image.startsWith('/images/') ? '' : productForm.image}
                           onChange={e => setProductForm({ ...productForm, image: e.target.value })}
                           className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs focus:ring-2 focus:ring-orange-500"
                         />
