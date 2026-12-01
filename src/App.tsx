@@ -867,7 +867,7 @@ export const App: React.FC = () => {
               <input
                 type="text"
                 required
-                placeholder="admin@animexhealth.com"
+                placeholder="Enter authorized admin email"
                 value={loginEmail}
                 onChange={e => setLoginEmail(e.target.value)}
                 className="w-full px-4 py-3 bg-slate-800/80 border border-slate-700 text-white rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 text-sm"
@@ -908,17 +908,7 @@ export const App: React.FC = () => {
           </form>
 
           <div className="mt-6 pt-5 border-t border-slate-800/80 text-center">
-            <button
-              type="button"
-              onClick={() => {
-                setLoginEmail('admin@animexhealth.com');
-                setLoginPassword('animex2026');
-              }}
-              className="text-[11px] text-slate-400 hover:text-orange-400 underline"
-            >
-              Click here to auto-fill owner credentials
-            </button>
-            <div className="mt-3 flex items-center justify-center gap-2 text-[10px] text-slate-500">
+            <div className="flex items-center justify-center gap-2 text-[10px] text-slate-500">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
               <span>Backend Connected: animex_animal_health</span>
             </div>
