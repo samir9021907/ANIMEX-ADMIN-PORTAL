@@ -157,7 +157,12 @@ export const App: React.FC = () => {
     dosage: '',
     image: '',
     targetAnimals: ['COW', 'BUFFALO'] as AnimalType[],
+    variants: [] as string[],
+    benefits: [''] as string[],
+    ingredients: [{ name: '', quantity: '' }] as { name: string; quantity: string }[],
+    diseases: [] as string[],
   });
+  const [newVariantInput, setNewVariantInput] = useState('');
 
   const [isDealerModalOpen, setIsDealerModalOpen] = useState(false);
   const [editingDealer, setEditingDealer] = useState<Dealer | null>(null);
@@ -296,6 +301,7 @@ export const App: React.FC = () => {
   // PRODUCT CRUD OPERATIONS
   // ==========================================
   const openProductModal = (prod?: Product) => {
+    setNewVariantInput('');
     if (prod) {
       setEditingProduct(prod);
       setProductForm({
@@ -307,6 +313,12 @@ export const App: React.FC = () => {
         dosage: prod.dosage || '',
         image: prod.image || '',
         targetAnimals: prod.targetAnimals || ['COW'],
+        variants: Array.isArray(prod.variants) ? [...prod.variants] : [],
+        benefits: Array.isArray(prod.benefits) && prod.benefits.length > 0 ? [...prod.benefits] : [''],
+        ingredients: Array.isArray(prod.ingredients) && prod.ingredients.length > 0
+          ? prod.ingredients.map(i => ({ name: i.name, quantity: i.quantity }))
+          : [{ name: '', quantity: '' }],
+        diseases: Array.isArray(prod.diseases) ? [...prod.diseases] : [],
       });
       if (prod.image?.startsWith('/images/')) {
         setProductImageMode('preset');
@@ -327,6 +339,10 @@ export const App: React.FC = () => {
         dosage: '',
         image: '',
         targetAnimals: ['COW', 'BUFFALO'],
+        variants: [],
+        benefits: [''],
+        ingredients: [{ name: '', quantity: '' }],
+        diseases: [],
       });
     }
     setIsProductModalOpen(true);
@@ -343,37 +359,51 @@ export const App: React.FC = () => {
       return;
     }
 
+    const cleanedVariants = productForm.variants.map(v => v.trim()).filter(Boolean);
+    const cleanedBenefits = productForm.benefits.map(b => b.trim()).filter(Boolean);
+    const cleanedIngredients = productForm.ingredients
+      .map(i => ({ name: i.name.trim(), quantity: i.quantity.trim() }))
+      .filter(i => i.name || i.quantity);
+
+    const finalPayload = {
+      title: productForm.title.trim(),
+      sku: productForm.sku.trim(),
+      category: productForm.category.trim(),
+      summary: productForm.summary.trim(),
+      description: productForm.description.trim() || productForm.summary.trim(),
+      dosage: productForm.dosage.trim() || 'As directed by Veterinarian.',
+      image: productForm.image.trim(),
+      targetAnimals: productForm.targetAnimals,
+      variants: cleanedVariants.length > 0 ? cleanedVariants : ['1 Litre Bottle', '5 Litre Can'],
+      benefits: cleanedBenefits.length > 0
+        ? cleanedBenefits
+        : (productForm.summary.trim() ? [productForm.summary.trim()] : ['Supports livestock health & productivity']),
+      ingredients: cleanedIngredients.length > 0
+        ? cleanedIngredients
+        : [{ name: 'Active Bio-nutrients', quantity: 'Standard' }],
+      diseases: productForm.diseases,
+    };
+
     if (editingProduct) {
-      const updated: Product = { ...editingProduct, ...productForm };
+      const updated: Product = { ...editingProduct, ...finalPayload };
       const nextList = products.map(p => p.id === editingProduct.id ? updated : p);
       setProducts(nextList);
       broadcastLiveUpdate('animex_live_products', nextList);
-      await updateProductApi(editingProduct.id, productForm);
-      showToast(`Formulation "${productForm.title}" updated and synced live!`);
+      await updateProductApi(editingProduct.id, finalPayload);
+      showToast(`Formulation "${finalPayload.title}" updated and synced live!`);
     } else {
       const newProduct: Product = {
         id: `prod-${Date.now()}`,
-        title: productForm.title,
-        slug: productForm.title.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-        sku: productForm.sku,
-        category: productForm.category,
-        summary: productForm.summary,
-        description: productForm.description,
-        dosage: productForm.dosage,
-        image: productForm.image,
-        targetAnimals: productForm.targetAnimals,
+        slug: finalPayload.title.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
         isFeatured: true,
         isBestSeller: true,
-        variants: ['1 Litre', '5 Litre'],
-        benefits: ['Boosts veterinary stamina', 'Increases milk and reproduction yield'],
-        ingredients: [{ name: 'Clinical Bio-nutrients', quantity: 'Standard' }],
-        diseases: []
+        ...finalPayload,
       };
       const nextList = [newProduct, ...products];
       setProducts(nextList);
       broadcastLiveUpdate('animex_live_products', nextList);
       await createProductApi(newProduct);
-      showToast(`Product "${productForm.title}" added to Neon Database and Live Website!`);
+      showToast(`Product "${finalPayload.title}" added to Neon Database and Live Website!`);
     }
     setIsProductModalOpen(false);
   };
@@ -395,6 +425,26 @@ export const App: React.FC = () => {
       targetAnimals: prev.targetAnimals.includes(animal)
         ? prev.targetAnimals.filter(a => a !== animal)
         : [...prev.targetAnimals, animal]
+    }));
+  };
+
+  // Toggle Disease in Product Form
+  const toggleProductDisease = (slug: string) => {
+    setProductForm(prev => ({
+      ...prev,
+      diseases: prev.diseases.includes(slug)
+        ? prev.diseases.filter(d => d !== slug)
+        : [...prev.diseases, slug]
+    }));
+  };
+
+  // Add Pack Size Variant
+  const addVariantChip = (val: string) => {
+    const trimmed = val.trim();
+    if (!trimmed) return;
+    setProductForm(prev => ({
+      ...prev,
+      variants: prev.variants.includes(trimmed) ? prev.variants : [...prev.variants, trimmed]
     }));
   };
 
@@ -1828,14 +1878,14 @@ export const App: React.FC = () => {
       {/* MODAL: ADD / EDIT PRODUCT                                 */}
       {/* ========================================================= */}
       {isProductModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="w-full max-w-2xl bg-slate-900 border border-slate-700 rounded-3xl p-6 sm:p-8 shadow-2xl my-8 relative">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-5">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-3xl bg-slate-900 border border-slate-700 rounded-3xl p-6 sm:p-7 shadow-2xl max-h-[92vh] flex flex-col relative">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-4 shrink-0">
               <div>
                 <h3 className="text-lg font-extrabold text-white">
                   {editingProduct ? `Edit Formulation: ${editingProduct.title}` : 'Create New Formulation'}
                 </h3>
-                <p className="text-xs text-slate-400">Syncs immediately with Neon DB and public customer website</p>
+                <p className="text-xs text-slate-400">All fields sync immediately with Neon DB and the website product details popup</p>
               </div>
               <button
                 onClick={() => setIsProductModalOpen(false)}
@@ -1845,7 +1895,7 @@ export const App: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleSaveProduct} className="space-y-4">
+            <form onSubmit={handleSaveProduct} className="flex-1 overflow-y-auto pr-1 space-y-5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
@@ -2074,7 +2124,7 @@ export const App: React.FC = () => {
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
-                  1-Line Summary Benefit
+                  1-Line Summary Benefit (Card Preview)
                 </label>
                 <input
                   type="text"
@@ -2087,18 +2137,222 @@ export const App: React.FC = () => {
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
-                  Clinical Dosage & Feeding Instructions
+                  Full Detailed Description (Shown at top of Details Popup)
                 </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Large Animals: 100ml daily, Small Animals: 20ml daily."
+                <textarea
+                  rows={3}
+                  placeholder="Write complete formulation details, how it works, and clinical benefits for livestock..."
+                  value={productForm.description}
+                  onChange={e => setProductForm({ ...productForm, description: e.target.value })}
+                  className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs"
+                />
+              </div>
+
+              {/* AVAILABLE PACK SIZES (VARIANTS) */}
+              <div className="bg-slate-950/60 p-4 rounded-2xl border border-slate-800 space-y-2.5">
+                <label className="block text-[11px] font-bold text-slate-200 uppercase tracking-wider">
+                  Available Pack Sizes (Variants)
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="e.g. 1 Litre Bottle or 500 ml"
+                    value={newVariantInput}
+                    onChange={e => setNewVariantInput(e.target.value)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        addVariantChip(newVariantInput);
+                        setNewVariantInput('');
+                      }
+                    }}
+                    className="flex-1 px-3.5 py-2 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      addVariantChip(newVariantInput);
+                      setNewVariantInput('');
+                    }}
+                    className="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold flex items-center gap-1"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add</span>
+                  </button>
+                </div>
+
+                {productForm.variants.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {productForm.variants.map((v, idx) => (
+                      <span
+                        key={`${v}-${idx}`}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-300 text-[11px] font-bold"
+                      >
+                        <span>{v}</span>
+                        <button
+                          type="button"
+                          onClick={() => setProductForm(prev => ({ ...prev, variants: prev.variants.filter((_, i) => i !== idx) }))}
+                          className="text-sky-400 hover:text-rose-400"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  <span className="text-[10px] text-slate-500 self-center mr-1">Quick Add:</span>
+                  {['300 ml Tube', '500 ml Bottle', '1 Litre Bottle', '2 Litre Can', '5 Litre Can', '10 Litre Can', '1 kg Pack', '5 kg Bucket', '25 kg Pack'].map(preset => (
+                    <button
+                      type="button"
+                      key={preset}
+                      onClick={() => addVariantChip(preset)}
+                      className="px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white border border-slate-700 text-[10px] font-semibold"
+                    >
+                      + {preset}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* KEY CLINICAL BENEFITS */}
+              <div className="bg-slate-950/60 p-4 rounded-2xl border border-slate-800 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <label className="block text-[11px] font-bold text-orange-400 uppercase tracking-wider">
+                    Key Clinical Benefits (Bullet Points)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setProductForm(prev => ({ ...prev, benefits: [...prev.benefits, ''] }))}
+                    className="px-2.5 py-1 rounded-lg bg-orange-500/15 hover:bg-orange-500/25 text-orange-400 border border-orange-500/30 text-[11px] font-bold flex items-center gap-1"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>Add Benefit</span>
+                  </button>
+                </div>
+                <div className="space-y-2">
+                  {productForm.benefits.map((benefit, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-emerald-400 w-4 text-center">{idx + 1}.</span>
+                      <input
+                        type="text"
+                        placeholder={`e.g. Optimizes milk production in dairy cattle & buffaloes`}
+                        value={benefit}
+                        onChange={e => {
+                          const next = [...productForm.benefits];
+                          next[idx] = e.target.value;
+                          setProductForm(prev => ({ ...prev, benefits: next }));
+                        }}
+                        className="flex-1 px-3 py-2 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = productForm.benefits.filter((_, i) => i !== idx);
+                          setProductForm(prev => ({ ...prev, benefits: next.length > 0 ? next : [''] }));
+                        }}
+                        className="p-2 rounded-xl bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 border border-slate-700"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* ACTIVE COMPOSITION (INGREDIENTS) */}
+              <div className="bg-slate-950/60 p-4 rounded-2xl border border-slate-800 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <label className="block text-[11px] font-bold text-sky-400 uppercase tracking-wider">
+                    Active Composition (Per Serving)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setProductForm(prev => ({ ...prev, ingredients: [...prev.ingredients, { name: '', quantity: '' }] }))}
+                    className="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-400 border border-sky-500/30 text-[11px] font-bold flex items-center gap-1"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>Add Ingredient</span>
+                  </button>
+                </div>
+                <div className="space-y-2">
+                  {productForm.ingredients.map((ing, idx) => (
+                    <div key={idx} className="grid grid-cols-12 gap-2 items-center">
+                      <input
+                        type="text"
+                        placeholder="Ingredient Name (e.g. Calcium Bio-available)"
+                        value={ing.name}
+                        onChange={e => {
+                          const next = [...productForm.ingredients];
+                          next[idx] = { ...next[idx], name: e.target.value };
+                          setProductForm(prev => ({ ...prev, ingredients: next }));
+                        }}
+                        className="col-span-6 px-3 py-2 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Quantity (e.g. 35,000 mg)"
+                        value={ing.quantity}
+                        onChange={e => {
+                          const next = [...productForm.ingredients];
+                          next[idx] = { ...next[idx], quantity: e.target.value };
+                          setProductForm(prev => ({ ...prev, ingredients: next }));
+                        }}
+                        className="col-span-5 px-3 py-2 bg-slate-800 border border-slate-700 text-orange-300 font-bold rounded-xl text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = productForm.ingredients.filter((_, i) => i !== idx);
+                          setProductForm(prev => ({ ...prev, ingredients: next.length > 0 ? next : [{ name: '', quantity: '' }] }));
+                        }}
+                        className="col-span-1 p-2 rounded-xl bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 border border-slate-700 flex items-center justify-center"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
+                  Recommended Dosage & Directions
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="e.g. Cow & Buffalo: 50 to 100 ml daily | Sheep & Goat: 10 to 20 ml daily | Poultry per 100 birds: 50-100 ml daily."
                   value={productForm.dosage}
                   onChange={e => setProductForm({ ...productForm, dosage: e.target.value })}
                   className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+              {/* RELATED DISEASES / HEALTH CONDITIONS */}
+              <div>
+                <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1.5">
+                  Related Health Conditions / Disease Solutions (Optional)
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {diseases.map(dis => (
+                    <button
+                      type="button"
+                      key={dis.slug}
+                      onClick={() => toggleProductDisease(dis.slug)}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all border ${
+                        productForm.diseases.includes(dis.slug)
+                          ? 'bg-emerald-500 text-white border-emerald-400 shadow-sm'
+                          : 'bg-slate-800 text-slate-400 hover:text-white border-slate-700'
+                      }`}
+                    >
+                      {dis.name.split('(')[0].trim()}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800 sticky bottom-0 bg-slate-900 pb-1">
                 <button
                   type="button"
                   onClick={() => setIsProductModalOpen(false)}
