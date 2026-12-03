@@ -928,7 +928,7 @@ export const App: React.FC = () => {
   // 2. MAIN ADMIN PORTAL (PERMANENT FIXED SIDEBAR)
   // ==========================================
   return (
-    <div className="min-h-screen bg-[#070D1E] text-slate-100 flex font-sans antialiased selection:bg-orange-500 selection:text-white overflow-x-hidden">
+    <div className="min-h-screen bg-[#070D1E] text-slate-100 flex font-sans antialiased selection:bg-orange-500 selection:text-white overflow-x-clip">
       {/* Toast Alert */}
       {toast && (
         <div className={`fixed top-4 left-4 right-4 sm:left-auto sm:top-5 sm:right-5 z-[60] px-4 sm:px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 text-xs sm:text-sm font-semibold border max-w-md sm:ml-auto ${
@@ -951,19 +951,19 @@ export const App: React.FC = () => {
 
       {/* --- PERMANENT FIXED SIDEBAR ON DESKTOP / SLIDE-OVER DRAWER ON MOBILE --- */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-72 bg-slate-900 border-r border-slate-800 flex flex-col justify-between flex-shrink-0 shadow-2xl transform transition-transform duration-300 ease-in-out lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-72 h-screen bg-slate-900 border-r border-slate-800 flex flex-col justify-between flex-shrink-0 shadow-2xl transform transition-transform duration-300 ease-in-out lg:translate-x-0 ${
           mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         <div className="overflow-y-auto flex-1 custom-scrollbar">
           {/* Brand Header */}
-          <div className="p-4 sm:p-5 border-b border-slate-800/80 flex items-center justify-between gap-3 bg-slate-950/40">
-            <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-orange-500 to-amber-500 flex items-center justify-center text-white font-black text-xl shadow-lg shadow-orange-500/25 flex-shrink-0">
+          <div className="p-3.5 sm:p-4 border-b border-slate-800/80 flex items-center justify-between gap-3 bg-slate-950/40 shrink-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-orange-500 to-amber-500 flex items-center justify-center text-white font-black text-lg shadow-lg shadow-orange-500/25 flex-shrink-0">
                 A
               </div>
               <div className="min-w-0">
-                <h2 className="font-extrabold text-white text-base tracking-tight leading-tight truncate">ANIMEX PORTAL</h2>
+                <h2 className="font-extrabold text-white text-sm sm:text-base tracking-tight leading-tight truncate">ANIMEX PORTAL</h2>
                 <span className="text-[10px] font-bold text-orange-400 uppercase tracking-widest flex items-center gap-1.5 mt-0.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
                   Owner Enterprise
@@ -981,14 +981,14 @@ export const App: React.FC = () => {
           </div>
 
           {/* Navigation Items */}
-          <div className="p-3.5 space-y-1.5">
-            <div className="px-3 py-1.5 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+          <div className="p-2.5 sm:p-3 space-y-1">
+            <div className="px-3 py-1 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
               Main Operations
             </div>
 
             <button
               onClick={() => selectNav('overview')}
-              className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-bold transition-all ${
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
                 activeNav === 'overview'
                   ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
                   : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
@@ -1003,7 +1003,7 @@ export const App: React.FC = () => {
 
             <button
               onClick={() => selectNav('products')}
-              className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-bold transition-all ${
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
                 activeNav === 'products'
                   ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
                   : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
@@ -1020,7 +1020,7 @@ export const App: React.FC = () => {
 
             <button
               onClick={() => selectNav('dealers')}
-              className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-bold transition-all ${
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
                 activeNav === 'dealers'
                   ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
                   : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
@@ -1037,7 +1037,7 @@ export const App: React.FC = () => {
 
             <button
               onClick={() => selectNav('enquiries')}
-              className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-bold transition-all ${
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
                 activeNav === 'enquiries'
                   ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
                   : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
@@ -1052,13 +1052,13 @@ export const App: React.FC = () => {
               </span>
             </button>
 
-            <div className="pt-4 px-3 py-1.5 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+            <div className="pt-2.5 px-3 py-1 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
               Content & Veterinary Info
             </div>
 
             <button
               onClick={() => selectNav('diseases')}
-              className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-bold transition-all ${
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
                 activeNav === 'diseases'
                   ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
                   : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
@@ -1075,7 +1075,7 @@ export const App: React.FC = () => {
 
             <button
               onClick={() => selectNav('blogs')}
-              className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-bold transition-all ${
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
                 activeNav === 'blogs'
                   ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
                   : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
@@ -1092,7 +1092,7 @@ export const App: React.FC = () => {
 
             <button
               onClick={() => selectNav('subscribers')}
-              className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-bold transition-all ${
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
                 activeNav === 'subscribers'
                   ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
                   : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
@@ -1107,13 +1107,13 @@ export const App: React.FC = () => {
               </span>
             </button>
 
-            <div className="pt-4 px-3 py-1.5 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+            <div className="pt-2.5 px-3 py-1 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
               System & Config
             </div>
 
             <button
               onClick={() => selectNav('settings')}
-              className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-bold transition-all ${
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
                 activeNav === 'settings'
                   ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
                   : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
@@ -1128,7 +1128,7 @@ export const App: React.FC = () => {
 
             <button
               onClick={() => selectNav('system')}
-              className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-bold transition-all ${
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
                 activeNav === 'system'
                   ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
                   : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
@@ -1144,29 +1144,29 @@ export const App: React.FC = () => {
         </div>
 
         {/* Sidebar Footer with Live Connection & Logout */}
-        <div className="p-4 border-t border-slate-800/80 bg-slate-950/60">
-          <div className="mb-3 px-1 space-y-2">
+        <div className="p-3 border-t border-slate-800/80 bg-slate-950/60 shrink-0">
+          <div className="mb-2.5 px-1 space-y-1.5">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-orange-500/20 border border-orange-500/30 flex items-center justify-center text-orange-400 font-bold text-[11px] shrink-0">
+              <div className="w-7 h-7 rounded-lg bg-orange-500/20 border border-orange-500/30 flex items-center justify-center text-orange-400 font-bold text-[10px] shrink-0">
                 KR
               </div>
               <div className="overflow-hidden">
-                <p className="text-xs font-extrabold text-white truncate">Karan Vijay Rahane</p>
-                <p className="text-[10px] text-orange-400 font-semibold">Director (Owner)</p>
+                <p className="text-[11px] font-extrabold text-white truncate">Karan Vijay Rahane</p>
+                <p className="text-[9px] text-orange-400 font-semibold">Director (Owner)</p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5 pt-1.5 border-t border-slate-800/80">
-              <div className="w-8 h-8 rounded-xl bg-sky-500/20 border border-sky-500/30 flex items-center justify-center text-sky-400 font-bold text-[11px] shrink-0">
+            <div className="flex items-center gap-2.5 pt-1 border-t border-slate-800/80">
+              <div className="w-7 h-7 rounded-lg bg-sky-500/20 border border-sky-500/30 flex items-center justify-center text-sky-400 font-bold text-[10px] shrink-0">
                 PR
               </div>
               <div className="overflow-hidden">
-                <p className="text-xs font-extrabold text-white truncate">Pratik Haridas Rahane</p>
-                <p className="text-[10px] text-sky-400 font-semibold">Director (Owner)</p>
+                <p className="text-[11px] font-extrabold text-white truncate">Pratik Haridas Rahane</p>
+                <p className="text-[9px] text-sky-400 font-semibold">Director (Owner)</p>
               </div>
             </div>
 
-            <div className="pt-1 flex items-center justify-center gap-1.5 text-[10px] text-emerald-400 font-semibold">
+            <div className="pt-0.5 flex items-center justify-center gap-1.5 text-[10px] text-emerald-400 font-semibold">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
               <span>Authorized Directors Active</span>
             </div>
@@ -1183,7 +1183,7 @@ export const App: React.FC = () => {
       </aside>
 
       {/* --- MAIN PORTAL CONTENT AREA --- */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 lg:pl-72">
         {/* Executive Topbar */}
         <header className="h-16 border-b border-slate-800 bg-slate-900/80 backdrop-blur-xl px-3 sm:px-6 flex items-center justify-between gap-2 sticky top-0 z-20">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
