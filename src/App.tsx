@@ -80,6 +80,12 @@ export const App: React.FC = () => {
   // Navigation State (Active Tab)
   type NavTab = 'overview' | 'products' | 'dealers' | 'enquiries' | 'diseases' | 'blogs' | 'settings' | 'subscribers' | 'system';
   const [activeNav, setActiveNav] = useState<NavTab>('overview');
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+
+  const selectNav = (tab: NavTab) => {
+    setActiveNav(tab);
+    setMobileSidebarOpen(false);
+  };
 
   // Core Data States
   const [products, setProducts] = useState<Product[]>(() => {
@@ -922,34 +928,56 @@ export const App: React.FC = () => {
   // 2. MAIN ADMIN PORTAL (PERMANENT FIXED SIDEBAR)
   // ==========================================
   return (
-    <div className="min-h-screen bg-[#070D1E] text-slate-100 flex font-sans antialiased selection:bg-orange-500 selection:text-white">
+    <div className="min-h-screen bg-[#070D1E] text-slate-100 flex font-sans antialiased selection:bg-orange-500 selection:text-white overflow-x-hidden">
       {/* Toast Alert */}
       {toast && (
-        <div className={`fixed top-5 right-5 z-50 px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 text-sm font-semibold border ${
+        <div className={`fixed top-4 left-4 right-4 sm:left-auto sm:top-5 sm:right-5 z-[60] px-4 sm:px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 text-xs sm:text-sm font-semibold border max-w-md sm:ml-auto ${
           toast.type === 'success'
             ? 'bg-emerald-600 text-white border-emerald-400/30'
             : 'bg-rose-600 text-white border-rose-400/30'
         }`}>
-          <CheckCircle2 className="w-5 h-5" />
-          <span>{toast.message}</span>
+          <CheckCircle2 className="w-5 h-5 shrink-0" />
+          <span className="break-words">{toast.message}</span>
         </div>
       )}
 
-      {/* --- ROCK-SOLID PERMANENT FIXED SIDEBAR (NEVER DISAPPEARS) --- */}
-      <aside className="w-64 md:w-72 bg-slate-900 border-r border-slate-800 flex flex-col justify-between sticky top-0 h-screen flex-shrink-0 z-30 shadow-2xl">
+      {/* Mobile Drawer Backdrop */}
+      {mobileSidebarOpen && (
+        <div
+          onClick={() => setMobileSidebarOpen(false)}
+          className="fixed inset-0 z-30 bg-black/70 backdrop-blur-sm lg:hidden"
+        />
+      )}
+
+      {/* --- PERMANENT FIXED SIDEBAR ON DESKTOP / SLIDE-OVER DRAWER ON MOBILE --- */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 w-72 bg-slate-900 border-r border-slate-800 flex flex-col justify-between flex-shrink-0 shadow-2xl transform transition-transform duration-300 ease-in-out lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
+          mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
         <div className="overflow-y-auto flex-1 custom-scrollbar">
           {/* Brand Header */}
-          <div className="p-5 border-b border-slate-800/80 flex items-center gap-3.5 bg-slate-950/40">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-orange-500 to-amber-500 flex items-center justify-center text-white font-black text-xl shadow-lg shadow-orange-500/25 flex-shrink-0">
-              A
+          <div className="p-4 sm:p-5 border-b border-slate-800/80 flex items-center justify-between gap-3 bg-slate-950/40">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-orange-500 to-amber-500 flex items-center justify-center text-white font-black text-xl shadow-lg shadow-orange-500/25 flex-shrink-0">
+                A
+              </div>
+              <div className="min-w-0">
+                <h2 className="font-extrabold text-white text-base tracking-tight leading-tight truncate">ANIMEX PORTAL</h2>
+                <span className="text-[10px] font-bold text-orange-400 uppercase tracking-widest flex items-center gap-1.5 mt-0.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
+                  Owner Enterprise
+                </span>
+              </div>
             </div>
-            <div>
-              <h2 className="font-extrabold text-white text-base tracking-tight leading-tight">ANIMEX PORTAL</h2>
-              <span className="text-[10px] font-bold text-orange-400 uppercase tracking-widest flex items-center gap-1.5 mt-0.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
-                Owner Enterprise
-              </span>
-            </div>
+            <button
+              type="button"
+              onClick={() => setMobileSidebarOpen(false)}
+              aria-label="Close navigation menu"
+              className="lg:hidden p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
 
           {/* Navigation Items */}
@@ -959,7 +987,7 @@ export const App: React.FC = () => {
             </div>
 
             <button
-              onClick={() => setActiveNav('overview')}
+              onClick={() => selectNav('overview')}
               className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-bold transition-all ${
                 activeNav === 'overview'
                   ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
@@ -974,7 +1002,7 @@ export const App: React.FC = () => {
             </button>
 
             <button
-              onClick={() => setActiveNav('products')}
+              onClick={() => selectNav('products')}
               className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-bold transition-all ${
                 activeNav === 'products'
                   ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
@@ -991,7 +1019,7 @@ export const App: React.FC = () => {
             </button>
 
             <button
-              onClick={() => setActiveNav('dealers')}
+              onClick={() => selectNav('dealers')}
               className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-bold transition-all ${
                 activeNav === 'dealers'
                   ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
@@ -1008,7 +1036,7 @@ export const App: React.FC = () => {
             </button>
 
             <button
-              onClick={() => setActiveNav('enquiries')}
+              onClick={() => selectNav('enquiries')}
               className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-bold transition-all ${
                 activeNav === 'enquiries'
                   ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
@@ -1029,7 +1057,7 @@ export const App: React.FC = () => {
             </div>
 
             <button
-              onClick={() => setActiveNav('diseases')}
+              onClick={() => selectNav('diseases')}
               className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-bold transition-all ${
                 activeNav === 'diseases'
                   ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
@@ -1046,7 +1074,7 @@ export const App: React.FC = () => {
             </button>
 
             <button
-              onClick={() => setActiveNav('blogs')}
+              onClick={() => selectNav('blogs')}
               className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-bold transition-all ${
                 activeNav === 'blogs'
                   ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
@@ -1063,7 +1091,7 @@ export const App: React.FC = () => {
             </button>
 
             <button
-              onClick={() => setActiveNav('subscribers')}
+              onClick={() => selectNav('subscribers')}
               className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-bold transition-all ${
                 activeNav === 'subscribers'
                   ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
@@ -1084,7 +1112,7 @@ export const App: React.FC = () => {
             </div>
 
             <button
-              onClick={() => setActiveNav('settings')}
+              onClick={() => selectNav('settings')}
               className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-bold transition-all ${
                 activeNav === 'settings'
                   ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
@@ -1099,7 +1127,7 @@ export const App: React.FC = () => {
             </button>
 
             <button
-              onClick={() => setActiveNav('system')}
+              onClick={() => selectNav('system')}
               className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-bold transition-all ${
                 activeNav === 'system'
                   ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
@@ -1155,31 +1183,40 @@ export const App: React.FC = () => {
       </aside>
 
       {/* --- MAIN PORTAL CONTENT AREA --- */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
+      <div className="flex-1 flex flex-col min-w-0">
         {/* Executive Topbar */}
-        <header className="h-16 border-b border-slate-800 bg-slate-900/60 backdrop-blur-xl px-6 flex items-center justify-between sticky top-0 z-20">
-          <div className="flex items-center gap-3">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Section:</span>
-            <span className="text-sm font-extrabold text-white capitalize bg-slate-800 px-3 py-1 rounded-lg border border-slate-700">
-              {activeNav === 'overview' ? 'Dashboard Summary' : activeNav}
+        <header className="h-16 border-b border-slate-800 bg-slate-900/80 backdrop-blur-xl px-3 sm:px-6 flex items-center justify-between gap-2 sticky top-0 z-20">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileSidebarOpen(true)}
+              aria-label="Open navigation menu"
+              className="lg:hidden p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 shrink-0 transition-all"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <span className="hidden md:inline text-xs font-bold uppercase tracking-wider text-slate-400">Section:</span>
+            <span className="text-xs sm:text-sm font-extrabold text-white capitalize bg-slate-800 px-2.5 sm:px-3 py-1 rounded-lg border border-slate-700 truncate">
+              {activeNav === 'overview' ? 'Dashboard' : activeNav}
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {/* Direct Link to Live Customer Website */}
             <a
               href="https://animex-animal-health-care-private-limited.vercel.app/"
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-blue-500/15 border border-blue-500/30 text-blue-300 hover:bg-blue-500/25 text-xs font-bold transition-all"
+              className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-blue-500/15 border border-blue-500/30 text-blue-300 hover:bg-blue-500/25 text-xs font-bold transition-all"
             >
-              <Globe className="w-3.5 h-3.5" />
-              <span>View Public Website</span>
-              <ExternalLink className="w-3 h-3 text-blue-400" />
+              <Globe className="w-3.5 h-3.5 shrink-0" />
+              <span className="sm:hidden">Site</span>
+              <span className="hidden sm:inline">View Public Website</span>
+              <ExternalLink className="w-3 h-3 text-blue-400 hidden sm:inline" />
             </a>
 
             {/* Live Database Sync Status Indicator */}
-            <div className="hidden sm:flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs font-medium">
+            <div className="hidden xl:flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs font-medium">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
               <span>Neon DB: animex_animal_health</span>
             </div>
@@ -1187,7 +1224,7 @@ export const App: React.FC = () => {
             <button
               onClick={loadLiveData}
               title="Refresh Data from Neon Cloud DB"
-              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition-all border border-slate-700"
+              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition-all border border-slate-700 shrink-0"
             >
               <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin text-orange-400' : ''}`} />
             </button>
@@ -1195,7 +1232,7 @@ export const App: React.FC = () => {
         </header>
 
         {/* Dynamic Section Render */}
-        <main className="p-6 md:p-8 space-y-6">
+        <main className="p-4 sm:p-6 md:p-8 space-y-6">
 
           {/* ========================================================= */}
           {/* TAB 1: OVERVIEW & KEY PERFORMANCE METRICS                 */}
@@ -1323,14 +1360,14 @@ export const App: React.FC = () => {
               {/* Product Header & Toolbar */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <h2 className="text-xl font-extrabold text-white">Veterinary Formulations Catalog</h2>
+                  <h2 className="text-lg sm:text-xl font-extrabold text-white">Veterinary Formulations Catalog</h2>
                   <p className="text-xs text-slate-400">Total {products.length} registered products in Neon Database</p>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
                   <button
                     onClick={() => exportCSV('products')}
-                    className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold border border-slate-700 transition-all"
+                    className="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold border border-slate-700 transition-all flex-1 sm:flex-initial"
                   >
                     <Download className="w-4 h-4" />
                     <span>Export CSV</span>
@@ -1338,16 +1375,16 @@ export const App: React.FC = () => {
 
                   <button
                     onClick={() => openProductModal()}
-                    className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white text-xs font-bold shadow-lg shadow-orange-500/25 transition-all"
+                    className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white text-xs font-bold shadow-lg shadow-orange-500/25 transition-all flex-1 sm:flex-initial"
                   >
                     <Plus className="w-4 h-4" />
-                    <span>+ Create New Product</span>
+                    <span>Create New Product</span>
                   </button>
                 </div>
               </div>
 
               {/* Search & Category Filter Bar */}
-              <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col md:flex-row gap-3 items-center justify-between">
+              <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col md:flex-row gap-3 items-center justify-between">
                 <div className="relative w-full md:w-96">
                   <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
@@ -1376,8 +1413,64 @@ export const App: React.FC = () => {
                 </div>
               </div>
 
-              {/* Products Table with Images & Actions */}
-              <div className="bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden shadow-xl">
+              {/* Mobile Products Cards */}
+              <div className="md:hidden space-y-3">
+                {filteredProducts.map(p => (
+                  <div key={p.id} className="p-4 rounded-2xl bg-slate-900 border border-slate-800 shadow-lg space-y-3">
+                    <div className="flex items-start gap-3">
+                      <img
+                        src={p.image || '/images/calcimex-gold.jpg'}
+                        alt={p.title}
+                        className="w-14 h-14 object-contain rounded-xl bg-slate-800 border border-slate-700 p-1 flex-shrink-0"
+                        onError={(e) => { (e.target as any).src = '/images/calcimex-gold.jpg'; }}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <h3 className="font-bold text-white text-sm leading-snug">{p.title}</h3>
+                          <span className="font-mono text-[10px] text-orange-400 font-semibold shrink-0 bg-orange-500/10 border border-orange-500/20 px-2 py-0.5 rounded-md">
+                            {p.sku}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-400 line-clamp-2 mt-1">{p.summary}</p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="px-2 py-0.5 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 text-[10px] font-semibold">
+                        {p.category}
+                      </span>
+                      {p.targetAnimals.map(a => (
+                        <span key={a} className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[10px] font-bold">
+                          {a}
+                        </span>
+                      ))}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
+                      <span className="text-[11px] text-slate-400 truncate flex-1">{p.dosage || 'Standard Dosage'}</span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          onClick={() => openProductModal(p)}
+                          className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-orange-500/20 text-slate-300 hover:text-orange-400 border border-slate-700 text-xs font-bold flex items-center gap-1.5"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span>Edit</span>
+                        </button>
+                        <button
+                          onClick={() => handleDeleteProduct(p.id, p.title)}
+                          title="Delete Product"
+                          className="p-2 rounded-xl bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 border border-slate-700"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Products Table with Images & Actions */}
+              <div className="hidden md:block bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden shadow-xl">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-slate-950/70 text-slate-400 uppercase tracking-wider font-extrabold border-b border-slate-800 text-[11px]">
@@ -1457,14 +1550,14 @@ export const App: React.FC = () => {
             <div className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <h2 className="text-xl font-extrabold text-white">Stockists & Dealer Network</h2>
+                  <h2 className="text-lg sm:text-xl font-extrabold text-white">Stockists & Dealer Network</h2>
                   <p className="text-xs text-slate-400">Total {dealers.length} registered dealers & medical stores</p>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
                   <button
                     onClick={() => exportCSV('dealers')}
-                    className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold border border-slate-700 transition-all"
+                    className="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold border border-slate-700 transition-all flex-1 sm:flex-initial"
                   >
                     <Download className="w-4 h-4" />
                     <span>Export CSV</span>
@@ -1472,16 +1565,16 @@ export const App: React.FC = () => {
 
                   <button
                     onClick={() => openDealerModal()}
-                    className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white text-xs font-bold shadow-lg shadow-sky-500/25 transition-all"
+                    className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white text-xs font-bold shadow-lg shadow-sky-500/25 transition-all flex-1 sm:flex-initial"
                   >
                     <Plus className="w-4 h-4" />
-                    <span>+ Add New Stockist</span>
+                    <span>Add New Stockist</span>
                   </button>
                 </div>
               </div>
 
               {/* Search Bar */}
-              <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800">
+              <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-900 border border-slate-800">
                 <div className="relative w-full md:w-96">
                   <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
@@ -1494,8 +1587,77 @@ export const App: React.FC = () => {
                 </div>
               </div>
 
-              {/* Dealers Table */}
-              <div className="bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden shadow-xl">
+              {/* Mobile Dealers Cards */}
+              <div className="md:hidden space-y-3">
+                {filteredDealers.map(d => (
+                  <div key={d.id} className="p-4 rounded-2xl bg-slate-900 border border-slate-800 shadow-lg space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h3 className="font-extrabold text-white text-sm leading-snug">{d.firmName}</h3>
+                        <p className="text-[11px] text-slate-400 mt-0.5">{d.contactName}</p>
+                      </div>
+                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${
+                        d.status === 'APPROVED'
+                          ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                          : d.status === 'PENDING'
+                          ? 'bg-amber-500/15 text-amber-300 border-amber-500/30 animate-pulse'
+                          : 'bg-rose-500/10 text-rose-400 border-rose-500/20'
+                      }`}>
+                        {d.status === 'PENDING' ? 'PENDING' : d.status}
+                      </span>
+                    </div>
+
+                    <div className="space-y-1 text-xs">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <a href={`tel:${d.phone}`} className="text-orange-400 hover:underline font-mono font-bold">
+                          {d.phone}
+                        </a>
+                        {d.email && <span className="text-[11px] text-slate-400 break-all">{d.email}</span>}
+                      </div>
+                      <p className="text-[11px] text-slate-300">{d.district}, {d.state}</p>
+                      {d.address && <p className="text-[11px] text-slate-400">{d.address}</p>}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800/80">
+                      {d.status !== 'APPROVED' && (
+                        <button
+                          onClick={() => handleSetDealerStatus(d.id, 'APPROVED')}
+                          className="px-3 py-1.5 rounded-xl text-xs font-bold transition-all bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 border border-emerald-500/30"
+                        >
+                          Approve
+                        </button>
+                      )}
+                      {d.status !== 'REJECTED' && (
+                        <button
+                          onClick={() => handleSetDealerStatus(d.id, 'REJECTED')}
+                          className="px-3 py-1.5 rounded-xl text-xs font-bold transition-all bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 border border-rose-500/30"
+                        >
+                          {d.status === 'APPROVED' ? 'Revoke' : 'Reject'}
+                        </button>
+                      )}
+                      <div className="flex items-center gap-2 ml-auto">
+                        <button
+                          onClick={() => openDealerModal(d)}
+                          title="Edit Dealer"
+                          className="p-2 rounded-xl bg-slate-800 hover:bg-sky-500/20 text-slate-400 hover:text-sky-400 border border-slate-700"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteDealer(d.id, d.firmName)}
+                          title="Delete Dealer"
+                          className="p-2 rounded-xl bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 border border-slate-700"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Dealers Table */}
+              <div className="hidden md:block bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden shadow-xl">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-slate-950/70 text-slate-400 uppercase tracking-wider font-extrabold border-b border-slate-800 text-[11px]">
@@ -1588,13 +1750,65 @@ export const App: React.FC = () => {
             <div className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <h2 className="text-xl font-extrabold text-white">Customer Product Inquiries & Callbacks</h2>
+                  <h2 className="text-lg sm:text-xl font-extrabold text-white">Customer Product Inquiries & Callbacks</h2>
                   <p className="text-xs text-slate-400">Total {enquiries.length} customer messages submitted on website</p>
                 </div>
               </div>
 
-              {/* Enquiries Table */}
-              <div className="bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden shadow-xl">
+              {/* Mobile Enquiries Cards */}
+              <div className="md:hidden space-y-3">
+                {filteredEnquiries.map(e => (
+                  <div key={e.id} className="p-4 rounded-2xl bg-slate-900 border border-slate-800 shadow-lg space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h3 className="font-bold text-white text-sm">{e.name}</h3>
+                        {e.email && <p className="text-[11px] text-slate-400 break-all">{e.email}</p>}
+                      </div>
+                      <span className="text-[10px] text-slate-400 shrink-0">{e.createdAt}</span>
+                    </div>
+
+                    <a href={`tel:${e.phone}`} className="inline-flex items-center gap-1.5 text-orange-400 font-mono text-xs font-bold hover:underline">
+                      <Phone className="w-3.5 h-3.5" />
+                      <span>{e.phone}</span>
+                    </a>
+
+                    <p className="text-xs text-slate-300 bg-slate-950/60 p-3 rounded-xl border border-slate-800/80 break-words">
+                      {e.message}
+                    </p>
+
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <select
+                        value={e.status}
+                        onChange={(ev) => handleUpdateEnquiryStatus(e.id, ev.target.value as any)}
+                        className="flex-1 bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold rounded-xl px-3 py-2 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                      >
+                        <option value="PENDING">Pending Callback</option>
+                        <option value="IN_PROGRESS">In Progress</option>
+                        <option value="COMPLETED">Resolved / Done</option>
+                      </select>
+                      <a
+                        href={`https://wa.me/${e.phone.replace(/[^0-9]/g, '')}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Reply via WhatsApp"
+                        className="p-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 transition-all shrink-0"
+                      >
+                        <MessageSquare className="w-4 h-4" />
+                      </a>
+                      <button
+                        onClick={() => handleDeleteEnquiry(e.id)}
+                        title="Delete Inquiry"
+                        className="p-2.5 rounded-xl bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 border border-slate-700 transition-all shrink-0"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Enquiries Table */}
+              <div className="hidden md:block bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden shadow-xl">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-slate-950/70 text-slate-400 uppercase tracking-wider font-extrabold border-b border-slate-800 text-[11px]">
@@ -1904,8 +2118,54 @@ export const App: React.FC = () => {
                 </div>
               </div>
 
-              <div className="bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden shadow-xl">
-                <table className="w-full text-left text-xs">
+              {/* Mobile Subscribers Cards */}
+              <div className="md:hidden space-y-3">
+                {subscribers.map(s => (
+                  <div key={s.id} className="p-4 rounded-2xl bg-slate-900 border border-slate-800 shadow-lg space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Mail className="w-4 h-4 text-purple-400 shrink-0" />
+                        <span className="font-bold text-white text-xs break-all">{s.email}</span>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-400 border border-purple-500/20 text-[10px] font-bold shrink-0">
+                        {s.status}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
+                      <span className="text-[11px] text-slate-400">Joined: {s.date}</span>
+                      <div className="flex items-center gap-2">
+                        <a
+                          href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(s.email)}&su=${encodeURIComponent('ANIMEX Animal Health Care Updates')}&body=${encodeURIComponent('Namaskar,\n\nThank you for subscribing to ANIMEX ANIMAL HEALTH CARE PRIVATE LIMITED.\n\nVisit our product catalog: https://animex-animal-health-care-private-limited.vercel.app/\n\nRegards,\nANIMEX Team (+91 8999323908)')}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-2.5 py-1.5 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border border-purple-500/30 text-[11px] font-bold flex items-center gap-1"
+                        >
+                          <Mail className="w-3.5 h-3.5" />
+                          <span>Email</span>
+                        </a>
+                        <button
+                          onClick={async () => {
+                            setSubscribers(prev => prev.filter(x => x.id !== s.id));
+                            if (!s.id.startsWith('sub-')) {
+                              await deleteEnquiryApi(s.id);
+                            }
+                            showToast('Subscriber removed.', 'error');
+                          }}
+                          title="Remove Subscriber"
+                          className="p-2 rounded-xl bg-slate-800 hover:text-rose-400 text-slate-400 border border-slate-700"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Subscribers Table */}
+              <div className="hidden md:block bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden shadow-xl">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
                   <thead className="bg-slate-950/70 text-slate-400 uppercase tracking-wider font-extrabold border-b border-slate-800 text-[11px]">
                     <tr>
                       <th className="py-4 px-5">Subscriber Email</th>
@@ -1957,6 +2217,7 @@ export const App: React.FC = () => {
                     ))}
                   </tbody>
                 </table>
+                </div>
               </div>
             </div>
           )}
@@ -1997,7 +2258,7 @@ export const App: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="pt-2 text-xs text-slate-400 font-mono bg-slate-950 p-4 rounded-xl border border-slate-800">
+                <div className="pt-2 text-xs text-slate-400 font-mono bg-slate-950 p-4 rounded-xl border border-slate-800 break-all space-y-1">
                   <div>Backend API Host: https://animex-backend-tr5q.onrender.com/api</div>
                   <div>Neon Project ID: rapid-poetry-16495830</div>
                   <div>PostgreSQL SSL Mode: require</div>
@@ -2014,8 +2275,8 @@ export const App: React.FC = () => {
       {/* MODAL: ADD / EDIT PRODUCT                                 */}
       {/* ========================================================= */}
       {isProductModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-3xl bg-slate-900 border border-slate-700 rounded-3xl p-6 sm:p-7 shadow-2xl max-h-[92vh] flex flex-col relative">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4">
+          <div className="w-full max-w-3xl bg-slate-900 border border-slate-700 rounded-2xl sm:rounded-3xl p-4 sm:p-7 shadow-2xl max-h-[94vh] flex flex-col relative">
             <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-4 shrink-0">
               <div>
                 <h3 className="text-lg font-extrabold text-white">
@@ -2412,9 +2673,9 @@ export const App: React.FC = () => {
                     <span>Add Ingredient</span>
                   </button>
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-2.5 sm:space-y-2">
                   {productForm.ingredients.map((ing, idx) => (
-                    <div key={idx} className="grid grid-cols-12 gap-2 items-center">
+                    <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-slate-900/50 sm:bg-transparent p-2.5 sm:p-0 rounded-xl sm:rounded-none border border-slate-800/70 sm:border-0">
                       <input
                         type="text"
                         placeholder="Ingredient Name (e.g. Calcium Bio-available)"
@@ -2424,29 +2685,31 @@ export const App: React.FC = () => {
                           next[idx] = { ...next[idx], name: e.target.value };
                           setProductForm(prev => ({ ...prev, ingredients: next }));
                         }}
-                        className="col-span-6 px-3 py-2 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs"
+                        className="sm:col-span-6 px-3 py-2 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs"
                       />
-                      <input
-                        type="text"
-                        placeholder="Quantity (e.g. 35,000 mg)"
-                        value={ing.quantity}
-                        onChange={e => {
-                          const next = [...productForm.ingredients];
-                          next[idx] = { ...next[idx], quantity: e.target.value };
-                          setProductForm(prev => ({ ...prev, ingredients: next }));
-                        }}
-                        className="col-span-5 px-3 py-2 bg-slate-800 border border-slate-700 text-orange-300 font-bold rounded-xl text-xs"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const next = productForm.ingredients.filter((_, i) => i !== idx);
-                          setProductForm(prev => ({ ...prev, ingredients: next.length > 0 ? next : [{ name: '', quantity: '' }] }));
-                        }}
-                        className="col-span-1 p-2 rounded-xl bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 border border-slate-700 flex items-center justify-center"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="sm:col-span-6 flex items-center gap-2">
+                        <input
+                          type="text"
+                          placeholder="Quantity (e.g. 35,000 mg)"
+                          value={ing.quantity}
+                          onChange={e => {
+                            const next = [...productForm.ingredients];
+                            next[idx] = { ...next[idx], quantity: e.target.value };
+                            setProductForm(prev => ({ ...prev, ingredients: next }));
+                          }}
+                          className="flex-1 px-3 py-2 bg-slate-800 border border-slate-700 text-orange-300 font-bold rounded-xl text-xs min-w-0"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = productForm.ingredients.filter((_, i) => i !== idx);
+                            setProductForm(prev => ({ ...prev, ingredients: next.length > 0 ? next : [{ name: '', quantity: '' }] }));
+                          }}
+                          className="p-2 rounded-xl bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 border border-slate-700 flex items-center justify-center shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -2512,8 +2775,8 @@ export const App: React.FC = () => {
       {/* MODAL: ADD / EDIT DEALER                                  */}
       {/* ========================================================= */}
       {isDealerModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-3xl p-6 sm:p-8 shadow-2xl my-8 relative">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto">
+          <div className="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-2xl my-4 sm:my-8 relative">
             <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-5">
               <div>
                 <h3 className="text-lg font-extrabold text-white">
@@ -2704,8 +2967,8 @@ export const App: React.FC = () => {
       {/* MODAL: ADD / EDIT DISEASE SOLUTION                        */}
       {/* ========================================================= */}
       {isDiseaseModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-3xl p-6 sm:p-8 shadow-2xl my-8 relative">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto">
+          <div className="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-2xl my-4 sm:my-8 relative">
             <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-5">
               <div>
                 <h3 className="text-lg font-extrabold text-white">
@@ -2786,8 +3049,8 @@ export const App: React.FC = () => {
       {/* MODAL: ADD / EDIT BLOG                                    */}
       {/* ========================================================= */}
       {isBlogModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-3xl p-6 sm:p-8 shadow-2xl my-8 relative">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto">
+          <div className="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-2xl my-4 sm:my-8 relative">
             <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-5">
               <div>
                 <h3 className="text-lg font-extrabold text-white">
