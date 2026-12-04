@@ -1787,7 +1787,7 @@ export const App: React.FC = () => {
                         <option value="COMPLETED">Resolved / Done</option>
                       </select>
                       <a
-                        href={`https://wa.me/${e.phone.replace(/[^0-9]/g, '')}`}
+                        href={`https://wa.me/${(() => { const d = e.phone.replace(/[^0-9]/g, ''); return d.length === 10 ? `91${d}` : d; })()}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         title="Reply via WhatsApp"
@@ -1850,7 +1850,7 @@ export const App: React.FC = () => {
                           <td className="py-4 px-5 text-right">
                             <div className="flex items-center justify-end gap-2">
                               <a
-                                href={`https://wa.me/${e.phone.replace(/[^0-9]/g, '')}`}
+                                href={`https://wa.me/${(() => { const d = e.phone.replace(/[^0-9]/g, ''); return d.length === 10 ? `91${d}` : d; })()}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 title="Reply via WhatsApp"
