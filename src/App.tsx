@@ -649,20 +649,40 @@ export const App: React.FC = () => {
   // ==========================================
   // ENQUIRY CRUD OPERATIONS
   // ==========================================
+  const buildEnquiryWhatsAppUrl = (enq: Enquiry) => {
+    const digits = enq.phone.replace(/[^0-9]/g, '');
+    const waNumber = digits.length === 10 ? `91${digits}` : digits;
+    const reqSummary = enq.message ? enq.message.replace(/\s+/g, ' ').trim() : 'your product inquiry';
+    const replyText =
+      `Hello ${enq.name},\n\n` +
+      `Thank you for contacting *ANIMEX Animal Health Care Pvt. Ltd.* regarding:\n` +
+      `_${reqSummary}_\n\n` +
+      `Our team is happy to share pricing, dealership details, and stock availability. Please let us know your required quantity and city/district.`;
+    return `https://wa.me/${waNumber}?text=${encodeURIComponent(replyText)}`;
+  };
+
   const handleUpdateEnquiryStatus = async (id: string, nextStatus: 'PENDING' | 'IN_PROGRESS' | 'COMPLETED') => {
+    const apiRes = await updateEnquiryStatusApi(id, nextStatus);
+    if (!apiRes || apiRes.success === false) {
+      showToast(apiRes?.message || 'Failed to update inquiry status in database.', 'error');
+      return;
+    }
     const nextList = enquiries.map(e => e.id === id ? { ...e, status: nextStatus } : e);
     setEnquiries(nextList);
     broadcastLiveUpdate('animex_live_enquiries', nextList);
-    await updateEnquiryStatusApi(id, nextStatus);
     showToast(`Inquiry status updated to ${nextStatus}`);
   };
 
   const handleDeleteEnquiry = async (id: string) => {
     if (window.confirm('Delete this customer inquiry record?')) {
+      const apiRes = await deleteEnquiryApi(id);
+      if (!apiRes || apiRes.success === false) {
+        showToast(apiRes?.message || 'Failed to delete inquiry from database.', 'error');
+        return;
+      }
       const nextList = enquiries.filter(e => e.id !== id);
       setEnquiries(nextList);
       broadcastLiveUpdate('animex_live_enquiries', nextList);
-      await deleteEnquiryApi(id);
       showToast('Customer enquiry deleted.', 'error');
     }
   };
@@ -1814,7 +1834,7 @@ export const App: React.FC = () => {
                         <option value="COMPLETED">Resolved / Done</option>
                       </select>
                       <a
-                        href={`https://wa.me/${(() => { const d = e.phone.replace(/[^0-9]/g, ''); return d.length === 10 ? `91${d}` : d; })()}`}
+                        href={buildEnquiryWhatsAppUrl(e)}
                         target="_blank"
                         rel="noopener noreferrer"
                         title="Reply via WhatsApp"
@@ -1877,7 +1897,7 @@ export const App: React.FC = () => {
                           <td className="py-4 px-5 text-right">
                             <div className="flex items-center justify-end gap-2">
                               <a
-                                href={`https://wa.me/${(() => { const d = e.phone.replace(/[^0-9]/g, ''); return d.length === 10 ? `91${d}` : d; })()}`}
+                                href={buildEnquiryWhatsAppUrl(e)}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 title="Reply via WhatsApp"
