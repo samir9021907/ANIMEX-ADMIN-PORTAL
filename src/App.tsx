@@ -1257,18 +1257,23 @@ export const App: React.FC = () => {
 
               {/* Real Metrics Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                <div className="p-5 rounded-2xl bg-slate-900/90 border border-slate-800 shadow-lg">
+                <button
+                  type="button"
+                  onClick={() => selectNav('products')}
+                  className="text-left w-full p-5 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-orange-500/40 cursor-pointer shadow-lg transition-all"
+                >
                   <div className="flex items-center justify-between text-slate-400 mb-2">
                     <span className="text-xs font-bold uppercase tracking-wider">Total Formulations</span>
                     <Package className="w-5 h-5 text-orange-400" />
                   </div>
                   <div className="text-3xl font-black text-white">{products.length}</div>
                   <p className="text-[11px] text-emerald-400 font-semibold mt-1">Live in Neon Database</p>
-                </div>
+                </button>
 
-                <div
-                  onClick={() => setActiveNav('dealers')}
-                  className="p-5 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-sky-500/40 cursor-pointer shadow-lg transition-all"
+                <button
+                  type="button"
+                  onClick={() => selectNav('dealers')}
+                  className="text-left w-full p-5 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-sky-500/40 cursor-pointer shadow-lg transition-all"
                 >
                   <div className="flex items-center justify-between text-slate-400 mb-2">
                     <span className="text-xs font-bold uppercase tracking-wider">Authorized Stockists</span>
@@ -1283,9 +1288,13 @@ export const App: React.FC = () => {
                       </span>
                     )}
                   </p>
-                </div>
+                </button>
 
-                <div className="p-5 rounded-2xl bg-slate-900/90 border border-slate-800 shadow-lg">
+                <button
+                  type="button"
+                  onClick={() => selectNav('enquiries')}
+                  className="text-left w-full p-5 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-amber-500/40 cursor-pointer shadow-lg transition-all"
+                >
                   <div className="flex items-center justify-between text-slate-400 mb-2">
                     <span className="text-xs font-bold uppercase tracking-wider">Product Enquiries</span>
                     <MessageSquare className="w-5 h-5 text-amber-400" />
@@ -1294,16 +1303,20 @@ export const App: React.FC = () => {
                   <p className="text-[11px] text-amber-400 font-semibold mt-1">
                     {enquiries.filter(e => e.status === 'PENDING').length} Pending Follow-ups
                   </p>
-                </div>
+                </button>
 
-                <div className="p-5 rounded-2xl bg-slate-900/90 border border-slate-800 shadow-lg">
+                <button
+                  type="button"
+                  onClick={() => selectNav('diseases')}
+                  className="text-left w-full p-5 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-emerald-500/40 cursor-pointer shadow-lg transition-all"
+                >
                   <div className="flex items-center justify-between text-slate-400 mb-2">
                     <span className="text-xs font-bold uppercase tracking-wider">Healthcare Guides</span>
                     <Stethoscope className="w-5 h-5 text-emerald-400" />
                   </div>
                   <div className="text-3xl font-black text-white">{diseases.length}</div>
                   <p className="text-[11px] text-emerald-400 font-semibold mt-1">Veterinary Solutions Active</p>
-                </div>
+                </button>
               </div>
 
               {/* Quick Action Hub */}
