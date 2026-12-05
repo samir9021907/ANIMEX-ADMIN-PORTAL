@@ -418,7 +418,11 @@ export const App: React.FC = () => {
       return;
     }
 
-    const cleanedVariants = productForm.variants.map(v => v.trim()).filter(Boolean);
+    const pendingVariant = newVariantInput.trim();
+    const rawVariants = pendingVariant && !productForm.variants.some(v => v.trim() === pendingVariant)
+      ? [...productForm.variants, pendingVariant]
+      : productForm.variants;
+    const cleanedVariants = rawVariants.map(v => v.trim()).filter(Boolean);
     const cleanedBenefits = productForm.benefits.map(b => b.trim()).filter(Boolean);
     const cleanedIngredients = productForm.ingredients
       .map(i => ({ name: i.name.trim(), quantity: i.quantity.trim() }))
@@ -444,26 +448,36 @@ export const App: React.FC = () => {
     };
 
     if (editingProduct) {
-      const updated: Product = { ...editingProduct, ...finalPayload };
-      const nextList = products.map(p => p.id === editingProduct.id ? updated : p);
+      const apiRes = await updateProductApi(editingProduct.id, finalPayload);
+      if (!apiRes || apiRes.success === false) {
+        showToast(apiRes?.message || 'Failed to update formulation in Neon Database. Please try again.', 'error');
+        return;
+      }
+      const savedProduct: Product = apiRes.data ? apiRes.data : { ...editingProduct, ...finalPayload };
+      const nextList = products.map(p => p.id === editingProduct.id ? savedProduct : p);
       setProducts(nextList);
       broadcastLiveUpdate('animex_live_products', nextList);
-      await updateProductApi(editingProduct.id, finalPayload);
-      showToast(`Formulation "${finalPayload.title}" updated and synced live!`);
+      showToast(`Formulation "${savedProduct.title}" updated and synced live!`);
     } else {
       const newProduct: Product = {
         id: `prod-${Date.now()}`,
-        slug: finalPayload.title.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        slug: finalPayload.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `prod-${Date.now()}`,
         isFeatured: true,
         isBestSeller: true,
         ...finalPayload,
       };
-      const nextList = [newProduct, ...products];
+      const apiRes = await createProductApi(newProduct);
+      if (!apiRes || apiRes.success === false) {
+        showToast(apiRes?.message || 'Failed to publish formulation to Neon Database. Please try again.', 'error');
+        return;
+      }
+      const savedProduct: Product = apiRes.data ? apiRes.data : newProduct;
+      const nextList = [savedProduct, ...products];
       setProducts(nextList);
       broadcastLiveUpdate('animex_live_products', nextList);
-      await createProductApi(newProduct);
-      showToast(`Product "${finalPayload.title}" added to Neon Database and Live Website!`);
+      showToast(`Product "${savedProduct.title}" added to Neon Database and Live Website!`);
     }
+    setNewVariantInput('');
     setIsProductModalOpen(false);
   };
 
