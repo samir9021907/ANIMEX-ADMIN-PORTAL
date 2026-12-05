@@ -9,13 +9,13 @@ interface QuotationPreviewModalProps {
 }
 
 const STATUS_BADGES: Record<string, string> = {
-  SENT: 'bg-sky-50 text-sky-700 border-sky-300',
-  ACCEPTED: 'bg-emerald-50 text-emerald-700 border-emerald-300',
-  CONVERTED: 'bg-indigo-50 text-indigo-700 border-indigo-300',
-  REJECTED: 'bg-rose-50 text-rose-700 border-rose-300',
+  SENT: 'bg-sky-50 text-sky-700 border-sky-200',
+  ACCEPTED: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  CONVERTED: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  REJECTED: 'bg-rose-50 text-rose-700 border-rose-200',
 };
 
-/** Official A4 branded Quotation PDF preview modal with WhatsApp rate summary & print-to-PDF. */
+/** Official Corporate Letterhead Price Quotation PDF Modal (distinct from Tax Invoice). */
 export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
   quotation,
   onClose,
@@ -36,25 +36,26 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
       .join('\n');
 
     const msg =
-      `*QUOTATION / PRICE ESTIMATE*\n` +
+      `*OFFICIAL PRICE QUOTATION*\n` +
       `*${COMPANY_DETAILS.name}*\n` +
       `CIN: ${COMPANY_DETAILS.cin} | Ph: +91 ${COMPANY_DETAILS.phone}\n\n` +
-      `*Quotation No:* ${quotation.quotationNo}\n` +
+      `*Quotation Ref:* ${quotation.quotationNo}\n` +
       `*Date:* ${quotation.date} | *Valid Until:* ${quotation.validUntil}\n` +
-      `*To:* ${quotation.party?.firmName || 'Valued Customer'}\n\n` +
-      `*Quoted Items:*\n${itemLines}\n\n` +
-      (quotation.discount > 0 ? `*Trade Discount:* - Rs.${quotation.discount.toFixed(2)}\n` : '') +
-      `*Net Estimated Total: Rs.${quotation.totalAmount.toFixed(2)}*\n` +
+      `*Prepared For:* ${quotation.party?.firmName || 'Valued Partner'}\n\n` +
+      `*Quoted Formulations:*\n${itemLines}\n\n` +
+      (quotation.discount > 0 ? `*Special Trade Discount:* - Rs.${quotation.discount.toFixed(2)}\n` : '') +
+      `*Total Quoted Value: Rs.${quotation.totalAmount.toFixed(2)}*\n` +
       `_(${quotation.amountInWords})_\n\n` +
-      `*Delivery:* ${quotation.deliveryTime}\n` +
-      `*Transport:* ${quotation.transportTerms}\n\n` +
-      `Please confirm your order. Detailed PDF Quotation is attached / ready!`;
+      `*Delivery Schedule:* ${quotation.deliveryTime}\n` +
+      `*Freight / Transport:* ${quotation.transportTerms}\n\n` +
+      `Please find our detailed official Quotation PDF attached. Looking forward to your valued purchase order!`;
 
     const base = waPhone ? `https://wa.me/${waPhone}` : `https://wa.me/91${COMPANY_DETAILS.phone}`;
     return `${base}?text=${encodeURIComponent(msg)}`;
   };
 
   const badgeClass = STATUS_BADGES[quotation.status] || STATUS_BADGES.SENT;
+  const partyPhone = quotation.party?.phone?.replace(/^\+?91\s*/, '');
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 overflow-y-auto quotation-print-overlay">
@@ -65,7 +66,7 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
             <div className="flex items-center gap-2 flex-wrap">
               <CheckCircle2 className="w-5 h-5 text-emerald-400" />
               <h3 className="font-extrabold text-sm sm:text-base">
-                Official Branded Quotation PDF
+                Corporate Quotation PDF Preview
               </h3>
               <span className="bg-orange-500 text-white text-xs font-black px-2.5 py-0.5 rounded-full">
                 {quotation.quotationNo}
@@ -88,7 +89,7 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
               className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow-md transition-all"
             >
               <MessageSquare className="w-4 h-4" />
-              <span>Send Quote on WhatsApp</span>
+              <span>Send on WhatsApp</span>
             </a>
 
             <button
@@ -97,7 +98,7 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
               className="bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 text-white font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow-md transition-all"
             >
               <Printer className="w-4 h-4" />
-              <span>Save PDF / Print A4</span>
+              <span>Download PDF / Print</span>
             </button>
 
             <button
@@ -110,280 +111,257 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
           </div>
         </div>
 
-        {/* Helpful 1-line hint */}
         <p className="text-[11px] text-slate-300 bg-slate-900/70 border border-slate-700 rounded-xl px-3 py-2 no-print">
-          Tip: Click <strong className="text-orange-400">Save PDF / Print A4</strong> and choose{' '}
-          <strong className="text-white">"Save as PDF"</strong> as destination to download a crisp PDF with ANIMEX Logo — then attach & send on WhatsApp!
+          Click <strong className="text-orange-400">Download PDF / Print</strong> &rarr; choose{' '}
+          <strong className="text-white">Save as PDF</strong> to download this official letterhead Quotation PDF, then send directly on WhatsApp!
         </p>
 
-        {/* PRINTABLE A4 QUOTATION SHEET */}
+        {/* EXECUTIVE CORPORATE LETTERHEAD QUOTATION DOCUMENT */}
         <div className="overflow-x-auto">
           <div
             id="printable-portal-quotation"
-            className="bg-white text-slate-900 p-4 sm:p-8 max-w-[850px] w-full mx-auto border-2 border-slate-800 rounded-lg shadow-2xl text-xs relative overflow-hidden min-w-[680px]"
+            className="bg-white text-slate-800 px-6 py-7 sm:px-10 sm:py-9 max-w-[820px] w-full mx-auto rounded-lg shadow-2xl text-xs min-w-[660px] space-y-5 border border-slate-200"
           >
-            {/* Top Brand Accent Bar */}
-            <div className="absolute top-0 left-0 right-0 h-2.5 bg-gradient-to-r from-[#0F4C81] via-[#F97316] to-[#166534]"></div>
-
-            {/* Top Title Banner */}
-            <div className="border-b-2 border-[#0F4C81] pb-2 mb-3 pt-1 flex items-center justify-between gap-2">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
-                CIN: {COMPANY_DETAILS.cin}
-              </span>
-              <h1 className="text-xl sm:text-2xl font-black tracking-wider text-[#0F4C81] uppercase text-center">
-                Quotation / Price Estimate
-              </h1>
-              <span className="text-[9px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded bg-orange-50 text-[#F97316] border border-orange-200">
-                Official Proposal
-              </span>
-            </div>
-
-            {/* Inner Bordered Sheet */}
-            <div className="border-2 border-slate-800 rounded-lg overflow-hidden bg-white">
-              {/* 1. Company Header with Official Logo */}
-              <div className="border-b-2 border-slate-800 p-3 sm:p-4 flex flex-col sm:flex-row items-center gap-4 bg-gradient-to-r from-slate-50 to-white text-center sm:text-left">
-                <div className="w-28 sm:w-32 h-16 sm:h-20 flex items-center justify-center shrink-0 bg-white p-1.5 border border-slate-200 rounded-xl shadow-sm">
+            {/* 1. Corporate Letterhead Header */}
+            <div className="flex items-start justify-between gap-5 pb-4 border-b-[3px] border-[#0F4C81]">
+              <div className="flex items-center gap-4">
+                <div className="w-20 h-20 rounded-xl bg-white border border-slate-200 p-1.5 flex items-center justify-center shrink-0">
                   <img
                     src="/images/logo.png"
                     onError={(e) => {
                       (e.target as HTMLImageElement).src = '/images/logo image.jpg';
                     }}
                     alt="ANIMEX Official Logo"
-                    className="max-h-14 sm:max-h-18 max-w-full object-contain"
+                    className="max-h-16 max-w-full object-contain"
                   />
                 </div>
-
-                <div className="flex-grow">
-                  <h2 className="text-base sm:text-xl font-black tracking-tight text-[#0F4C81] uppercase leading-tight">
+                <div>
+                  <h1 className="text-lg sm:text-xl font-black tracking-tight text-[#0F4C81] uppercase leading-snug">
                     {COMPANY_DETAILS.name}
-                  </h2>
-                  <p className="text-[10px] sm:text-xs font-bold text-slate-700 mt-0.5">
+                  </h1>
+                  <p className="text-[11px] font-bold text-[#F97316] tracking-wide mt-0.5">
+                    {COMPANY_DETAILS.tagline} &bull; ISO 9001:2015 &amp; GMP Certified
+                  </p>
+                  <p className="text-[10px] text-slate-600 mt-1 max-w-md leading-relaxed">
                     {COMPANY_DETAILS.address}
                   </p>
-                  <div className="text-[10px] sm:text-xs font-extrabold text-[#0F4C81] mt-1.5 flex flex-wrap justify-center sm:justify-start gap-x-5 gap-y-0.5">
-                    <span>
-                      Helpline / WhatsApp: <strong className="text-[#F97316]">+91 {COMPANY_DETAILS.phone}</strong>
-                    </span>
-                    <span>
-                      Email: <strong>{COMPANY_DETAILS.email}</strong>
-                    </span>
-                  </div>
                 </div>
               </div>
 
-              {/* 2. Quoted To & Quotation Specs */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x-2 divide-slate-800 border-b-2 border-slate-800 bg-slate-50 text-xs">
-                <div className="p-3">
-                  <span className="font-extrabold text-slate-500 uppercase tracking-wider text-[9px] block">
-                    Quotation Prepared For (Party / Medical Store):
+              <div className="text-right text-[10px] text-slate-600 space-y-0.5 shrink-0">
+                <div className="inline-block bg-[#0F4C81] text-white text-[11px] font-black uppercase tracking-widest px-3.5 py-1 rounded-md mb-1.5">
+                  Price Quotation
+                </div>
+                <div>
+                  <span className="font-semibold text-slate-500">CIN:</span>{' '}
+                  <strong className="text-slate-800">{COMPANY_DETAILS.cin}</strong>
+                </div>
+                <div>
+                  <span className="font-semibold text-slate-500">Helpline:</span>{' '}
+                  <strong className="text-[#0F4C81]">+91 {COMPANY_DETAILS.phone}</strong>
+                </div>
+                <div>
+                  <span className="font-semibold text-slate-500">Email:</span>{' '}
+                  <strong className="text-slate-800">{COMPANY_DETAILS.email}</strong>
+                </div>
+              </div>
+            </div>
+
+            {/* Dual Accent Strip */}
+            <div className="h-1 w-full bg-gradient-to-r from-[#0F4C81] via-[#F97316] to-emerald-600 rounded-full -mt-3"></div>
+
+            {/* 2. Party Address Block & Quotation Reference Metadata */}
+            <div className="grid grid-cols-12 gap-6 pt-1">
+              <div className="col-span-7 space-y-1">
+                <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                  To / Prepared For:
+                </p>
+                <p className="text-sm font-black text-[#0F4C81]">
+                  {quotation.party?.firmName || 'Valued Business Partner'}
+                </p>
+                {quotation.party?.contactName && quotation.party.contactName !== quotation.party.firmName && (
+                  <p className="text-[11px] font-semibold text-slate-700">
+                    Attn: {quotation.party.contactName}
+                  </p>
+                )}
+                {(quotation.party?.address || quotation.party?.district) && (
+                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                    {[quotation.party.address, quotation.party.district, quotation.party.state]
+                      .filter(Boolean)
+                      .join(', ')}
+                  </p>
+                )}
+                {partyPhone && (
+                  <p className="text-[11px] font-bold text-slate-700">
+                    Mobile / WhatsApp: +91 {partyPhone}
+                  </p>
+                )}
+              </div>
+
+              <div className="col-span-5 bg-slate-50 rounded-xl border border-slate-200 p-3.5 space-y-1.5 text-[11px]">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500 font-semibold">Quotation Ref No:</span>
+                  <strong className="text-[#0F4C81] font-mono font-black">{quotation.quotationNo}</strong>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500 font-semibold">Quotation Date:</span>
+                  <strong className="text-slate-800">{quotation.date}</strong>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500 font-semibold">Offer Valid Until:</span>
+                  <strong className="text-[#F97316]">{quotation.validUntil}</strong>
+                </div>
+                <div className="flex items-center justify-between pt-1 border-t border-slate-200">
+                  <span className="text-slate-500 font-semibold">Status:</span>
+                  <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase border ${badgeClass}`}>
+                    {quotation.status}
                   </span>
-                  <div className="font-black text-sm text-[#0F4C81] mt-0.5">
-                    {quotation.party?.firmName || 'Valued Customer'}
-                  </div>
-                  {quotation.party?.contactName && (
-                    <div className="text-xs font-bold text-slate-700 mt-0.5">
-                      Contact Person: {quotation.party.contactName}
-                    </div>
-                  )}
-                  {(quotation.party?.address || quotation.party?.district) && (
-                    <div className="text-[11px] font-medium text-slate-600 mt-0.5">
-                      {[quotation.party.address, quotation.party.district, quotation.party.state]
-                        .filter(Boolean)
-                        .join(', ')}
-                    </div>
-                  )}
-                  {quotation.party?.phone && (
-                    <div className="text-[11px] font-bold text-[#F97316] mt-0.5">
-                      Phone: +91 {quotation.party.phone.replace(/^\+?91\s*/, '')}
-                    </div>
-                  )}
-                </div>
-
-                <div className="p-3 flex flex-col justify-between">
-                  <div className="space-y-0.5">
-                    <span className="font-extrabold text-slate-500 uppercase tracking-wider text-[9px] block">
-                      Quotation Specifications:
-                    </span>
-                    <div className="font-bold text-xs">
-                      Quotation No: <strong className="font-black text-sm text-[#0F4C81] ml-1">{quotation.quotationNo}</strong>
-                    </div>
-                    <div className="font-bold text-xs">
-                      Date: <strong className="text-slate-800">{quotation.date}</strong>
-                    </div>
-                    <div className="font-bold text-xs">
-                      Valid Until: <strong className="text-[#F97316]">{quotation.validUntil}</strong>
-                    </div>
-                    <div className="font-bold text-xs">
-                      Estimated Delivery: <strong className="text-[#0F4C81]">{quotation.deliveryTime}</strong>
-                    </div>
-                  </div>
-
-                  <div className="pt-2">
-                    <span className={`px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase border ${badgeClass}`}>
-                      STATUS: {quotation.status}
-                    </span>
-                  </div>
                 </div>
               </div>
+            </div>
 
-              {/* 3. Itemized Rate Table */}
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs text-left border-collapse">
-                  <thead>
-                    <tr className="bg-slate-100 text-[#0F4C81] font-black uppercase text-[10px] border-b-2 border-[#0F4C81]">
-                      <th className="p-2 border-r border-slate-300 w-8 text-center">#</th>
-                      <th className="p-2 border-r border-slate-300">Product / Formulation</th>
-                      <th className="p-2 border-r border-slate-300 text-center w-28">Pack Size</th>
-                      <th className="p-2 border-r border-slate-300 text-right w-16">Qty</th>
-                      <th className="p-2 border-r border-slate-300 text-center w-16">Unit</th>
-                      <th className="p-2 border-r border-slate-300 text-right w-24">Rate / Unit (₹)</th>
-                      <th className="p-2 text-right w-28">Amount (₹)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200">
-                    {quotation.items.map((item, idx) => (
-                      <tr key={item.id} className="even:bg-slate-50/70 font-bold">
-                        <td className="p-2 border-r border-slate-300 text-center">{idx + 1}</td>
-                        <td className="p-2 border-r border-slate-300 font-black text-[#0F4C81]">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span>{item.itemName}</span>
-                            {item.isFree && (
-                              <span className="text-[9px] bg-emerald-50 text-emerald-800 font-black px-1.5 py-0.5 rounded border border-emerald-300 uppercase">
-                                FREE SCHEME
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="p-2 border-r border-slate-300 text-center text-slate-700">
-                          {item.packSize || '-'}
-                        </td>
-                        <td className="p-2 border-r border-slate-300 text-right font-black">{item.quantity}</td>
-                        <td className="p-2 border-r border-slate-300 text-center">{item.unit}</td>
-                        <td className="p-2 border-r border-slate-300 text-right">
-                          {item.isFree ? '₹ 0.00' : `₹ ${item.pricePerUnit.toFixed(2)}`}
-                        </td>
-                        <td className="p-2 text-right font-black text-slate-950">
-                          {item.isFree ? '₹ 0.00' : `₹ ${item.amount.toFixed(2)}`}
-                        </td>
-                      </tr>
-                    ))}
+            {/* 3. Formal Subject & Proposal Salutation */}
+            <div className="space-y-1.5 pt-1">
+              <div className="bg-slate-50 border-l-4 border-[#F97316] px-3.5 py-2 rounded-r-lg">
+                <p className="text-xs font-extrabold text-[#0F4C81]">
+                  Subject: Commercial Price Quotation for ANIMEX Veterinary Formulations
+                </p>
+              </div>
+              <p className="text-[11px] text-slate-600 leading-relaxed pt-1">
+                Dear Sir / Madam, with reference to your inquiry, we are pleased to submit our competitive commercial quotation for the following veterinary healthcare products:
+              </p>
+            </div>
 
-                    <tr className="bg-slate-100 font-black border-t-2 border-slate-800">
-                      <td colSpan={3} className="p-2 border-r border-slate-300 text-right uppercase text-slate-700">
-                        Total Quoted Units
+            {/* 4. Clean Corporate Rate Schedule Table */}
+            <div className="overflow-hidden rounded-xl border border-slate-200">
+              <table className="w-full text-left border-collapse text-[11px]">
+                <thead>
+                  <tr className="bg-[#0F4C81] text-white uppercase tracking-wider text-[10px] font-bold">
+                    <th className="py-2.5 px-3 w-10 text-center">Sr.</th>
+                    <th className="py-2.5 px-3">Product / Formulation Name</th>
+                    <th className="py-2.5 px-3 w-28">Pack Size</th>
+                    <th className="py-2.5 px-3 w-16 text-right">Qty</th>
+                    <th className="py-2.5 px-3 w-16 text-center">Unit</th>
+                    <th className="py-2.5 px-3 w-24 text-right">Unit Rate (₹)</th>
+                    <th className="py-2.5 px-3 w-28 text-right">Amount (₹)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {quotation.items.map((item, idx) => (
+                    <tr key={item.id} className={idx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white'}>
+                      <td className="py-2.5 px-3 text-center font-bold text-slate-500">{idx + 1}</td>
+                      <td className="py-2.5 px-3 font-extrabold text-slate-900">
+                        <span>{item.itemName}</span>
+                        {item.isFree && (
+                          <span className="ml-2 text-[9px] bg-emerald-50 text-emerald-700 font-black px-1.5 py-0.5 rounded border border-emerald-200 uppercase">
+                            Complimentary / Scheme
+                          </span>
+                        )}
                       </td>
-                      <td className="p-2 border-r border-slate-300 text-right text-sm text-[#F97316]">
-                        {quotation.items.reduce((sum, i) => sum + Number(i.quantity || 0), 0)}
+                      <td className="py-2.5 px-3 font-semibold text-slate-700">{item.packSize || '-'}</td>
+                      <td className="py-2.5 px-3 text-right font-bold text-slate-800">{item.quantity}</td>
+                      <td className="py-2.5 px-3 text-center text-slate-600">{item.unit}</td>
+                      <td className="py-2.5 px-3 text-right font-semibold text-slate-800">
+                        {item.isFree ? '0.00' : item.pricePerUnit.toFixed(2)}
                       </td>
-                      <td colSpan={2} className="p-2 border-r border-slate-300 text-right uppercase text-slate-700">
-                        Sub Total
-                      </td>
-                      <td className="p-2 text-right text-sm text-[#0F4C81]">
-                        ₹ {quotation.subTotal.toFixed(2)}
+                      <td className="py-2.5 px-3 text-right font-black text-slate-900">
+                        {item.isFree ? '0.00' : item.amount.toFixed(2)}
                       </td>
                     </tr>
-                  </tbody>
-                </table>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* 5. Totals Block (Clean Right-Aligned Commercial Summary) */}
+            <div className="grid grid-cols-12 gap-5 items-start">
+              <div className="col-span-7 bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1.5 text-[11px]">
+                <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#0F4C81]">
+                  Total Quoted Value in Words:
+                </p>
+                <p className="font-bold text-slate-800 italic">
+                  "INR {quotation.amountInWords}"
+                </p>
+                {quotation.notes && (
+                  <p className="text-[10px] text-slate-600 pt-1 border-t border-slate-200">
+                    <strong className="text-slate-700">Special Remarks:</strong> {quotation.notes}
+                  </p>
+                )}
               </div>
 
-              {/* 4. Bank Details & Net Summary */}
-              <div className="border-t-2 border-slate-800 grid grid-cols-2 divide-x-2 divide-slate-800 bg-white">
-                <div className="p-3 flex flex-col justify-between bg-slate-50/50">
-                  <div className="space-y-1.5">
-                    <span className="text-[10px] font-black uppercase text-[#0F4C81] block">
-                      Bank Details For Order Advance (RTGS / NEFT / UPI):
-                    </span>
-                    <div className="text-[11px] font-medium text-slate-700 bg-white p-2.5 rounded-lg border border-slate-200 space-y-1">
-                      <div className="font-bold text-slate-900 border-b border-slate-100 pb-1">
-                        Bank: <span className="font-extrabold text-[#0F4C81]">Indian Overseas Bank</span>
-                      </div>
-                      <div className="flex items-center justify-between gap-2 pt-0.5">
-                        <span>
-                          IFSC: <strong className="font-mono text-slate-900">IOBA0000836</strong>
-                        </span>
-                        <span>
-                          A/C: <strong className="font-mono text-slate-900">083602000001131</strong>
-                        </span>
-                      </div>
-                      <div className="text-[10px] text-slate-600">
-                        UPI ID: <strong className="font-mono text-[#0F4C81]">animex@sbi</strong>
-                      </div>
-                    </div>
-                  </div>
-                  {quotation.notes && (
-                    <div className="text-[10px] font-semibold text-slate-600 border-t border-slate-200 pt-1.5 mt-2">
-                      <strong>Note:</strong> {quotation.notes}
-                    </div>
-                  )}
+              <div className="col-span-5 rounded-xl border border-slate-200 overflow-hidden text-[11px]">
+                <div className="flex justify-between px-3.5 py-2 bg-white border-b border-slate-200">
+                  <span className="font-semibold text-slate-600">Sub Total</span>
+                  <strong className="text-slate-900">₹ {quotation.subTotal.toFixed(2)}</strong>
                 </div>
-
-                <div className="text-xs font-bold divide-y divide-slate-200 flex flex-col justify-between">
-                  <div>
-                    <div className="flex justify-between p-2">
-                      <span className="text-slate-600">Sub Total</span>
-                      <span className="font-extrabold text-slate-900">: ₹ {quotation.subTotal.toFixed(2)}</span>
-                    </div>
-                    {quotation.discount > 0 && (
-                      <div className="flex justify-between p-2 text-rose-600 bg-rose-50/50">
-                        <span>Trade Discount</span>
-                        <span>: - ₹ {quotation.discount.toFixed(2)}</span>
-                      </div>
-                    )}
-                    <div className="flex justify-between p-2 font-black text-sm bg-slate-50 text-[#0F4C81]">
-                      <span>Net Estimated Total</span>
-                      <span>: ₹ {quotation.totalAmount.toFixed(2)}</span>
-                    </div>
-                    <div className="p-2 bg-blue-50 rounded-md border border-blue-100 mx-2 my-1.5">
-                      <div className="text-[9px] uppercase font-black text-[#0F4C81]">
-                        Quoted Amount In Words:
-                      </div>
-                      <div className="font-black text-[11px] text-[#F97316] mt-0.5 italic">
-                        "{quotation.amountInWords}"
-                      </div>
-                    </div>
+                {quotation.discount > 0 && (
+                  <div className="flex justify-between px-3.5 py-2 bg-white border-b border-slate-200 text-rose-600">
+                    <span className="font-semibold">Special Trade Discount</span>
+                    <strong>- ₹ {quotation.discount.toFixed(2)}</strong>
                   </div>
-
-                  <div className="flex justify-between p-2 font-black text-[11px] bg-orange-50/60 text-[#0F4C81] border-t border-slate-200">
-                    <span>Transport / Freight</span>
-                    <span className="text-right">{quotation.transportTerms}</span>
-                  </div>
+                )}
+                <div className="flex justify-between items-center px-3.5 py-2.5 bg-[#0F4C81] text-white">
+                  <span className="font-extrabold uppercase tracking-wide text-[10px]">Net Quoted Value</span>
+                  <span className="text-sm font-black">₹ {quotation.totalAmount.toFixed(2)}</span>
                 </div>
               </div>
+            </div>
 
-              {/* 5. Terms */}
-              <div className="border-t-2 border-slate-800 p-2.5 sm:p-3 text-xs bg-slate-50">
-                <span className="font-extrabold uppercase text-[#0F4C81] text-[10px]">
-                  Quotation Terms & Conditions:
-                </span>
-                <p className="text-[11px] font-semibold text-slate-700 mt-0.5">
-                  {quotation.termsAndConditions}
+            {/* 6. Commercial Terms & Order Payment Details */}
+            <div className="grid grid-cols-12 gap-5 pt-2 border-t border-slate-200">
+              <div className="col-span-7 space-y-1.5 text-[10.5px] text-slate-600">
+                <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#0F4C81]">
+                  Commercial Terms &amp; Conditions:
+                </p>
+                <ul className="space-y-1 list-disc list-inside leading-relaxed">
+                  <li>
+                    <strong className="text-slate-800">Dispatch &amp; Delivery:</strong> {quotation.deliveryTime}
+                  </li>
+                  <li>
+                    <strong className="text-slate-800">Transport / Freight:</strong> {quotation.transportTerms}
+                  </li>
+                  <li>
+                    <strong className="text-slate-800">Validity &amp; Supply Terms:</strong> {quotation.termsAndConditions}
+                  </li>
+                </ul>
+              </div>
+
+              <div className="col-span-5 bg-slate-50 border border-slate-200 rounded-xl p-3 text-[10px] space-y-1 text-slate-600">
+                <p className="font-extrabold uppercase tracking-wider text-[#0F4C81]">
+                  Bank Details (Order Confirmation):
+                </p>
+                <p>
+                  Bank: <strong className="text-slate-800">Indian Overseas Bank</strong>
+                </p>
+                <p>
+                  A/C No: <strong className="font-mono text-slate-800">083602000001131</strong>
+                </p>
+                <p>
+                  IFSC: <strong className="font-mono text-slate-800">IOBA0000836</strong> &bull; UPI:{' '}
+                  <strong className="font-mono text-[#0F4C81]">animex@sbi</strong>
+                </p>
+              </div>
+            </div>
+
+            {/* 7. Corporate Signatory Closing */}
+            <div className="pt-4 border-t border-slate-200 flex items-end justify-between gap-6">
+              <div className="text-[10.5px] text-slate-600 max-w-md space-y-1">
+                <p className="font-bold text-slate-700">
+                  We look forward to your valued order and a long-term partnership.
+                </p>
+                <p className="text-[9.5px] text-slate-400">
+                  * This is a commercial Price Quotation / Proposal and not a Tax Invoice. Final billing shall be issued upon order confirmation.
                 </p>
               </div>
 
-              {/* 6. Dual Signature Box */}
-              <div className="border-t-2 border-slate-800 grid grid-cols-2 divide-x-2 divide-slate-800 bg-white">
-                <div className="p-3 text-center min-h-[95px] flex flex-col justify-between bg-slate-50/20">
-                  <div className="font-black text-[11px] text-[#0F4C81]">
-                    Party Acceptance Signature:
-                  </div>
-                  <div className="pt-6">
-                    <div className="w-32 mx-auto border-b border-slate-400 mb-1"></div>
-                    <div className="font-extrabold text-[10px] text-slate-600">
-                      Customer / Dealer Stamp
-                    </div>
-                  </div>
-                </div>
-
-                <div className="p-3 text-center min-h-[95px] flex flex-col justify-between bg-slate-50/40">
-                  <div className="font-black text-[11px] text-[#0F4C81]">
-                    For {COMPANY_DETAILS.name}:
-                  </div>
-                  <div className="pt-6">
-                    <div className="w-32 mx-auto border-b border-slate-400 mb-1"></div>
-                    <div className="font-extrabold text-[10px] text-slate-700">
-                      Authorized Signatory
-                    </div>
-                  </div>
+              <div className="text-right shrink-0">
+                <p className="text-[10px] font-black uppercase text-[#0F4C81]">
+                  For {COMPANY_DETAILS.name}
+                </p>
+                <div className="h-11"></div>
+                <div className="w-44 border-t border-slate-400 pt-1 ml-auto text-center">
+                  <p className="text-[10.5px] font-extrabold text-slate-800">Authorized Signatory</p>
+                  <p className="text-[9px] text-slate-500">Sales &amp; Institutional Supply Desk</p>
                 </div>
               </div>
             </div>

@@ -83,10 +83,10 @@ body {
     width: 100% !important;
     max-width: 100% !important;
     margin: 0 auto !important;
-    padding: 8px !important;
-    border: 2px solid #0F4C81 !important;
+    padding: 10px 14px !important;
+    border: none !important;
     background: #ffffff !important;
-    color: #000000 !important;
+    color: #0f172a !important;
     box-shadow: none !important;
     page-break-inside: avoid !important;
   }
