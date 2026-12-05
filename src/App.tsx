@@ -44,9 +44,12 @@ import {
   Globe,
   Upload,
   Image as ImageIcon,
-  Camera
+  Camera,
+  FileText
 } from 'lucide-react';
-import { Product, Dealer, Enquiry, AnimalType, Disease, Blog } from './types';
+import { Product, Dealer, Enquiry, AnimalType, Disease, Blog, Quotation, QuotationStatus } from './types';
+import { QuotationManager, QuotationPrefillSeed } from './components/QuotationManager';
+import { QuotationPreviewModal } from './components/QuotationPreviewModal';
 import { PRODUCTS, DEALERS, DISEASES, BLOGS, COMPANY_DETAILS } from './data/seedData';
 import { 
   getProducts, 
@@ -78,7 +81,7 @@ export const App: React.FC = () => {
   const [loginLoading, setLoginLoading] = useState(false);
 
   // Navigation State (Active Tab)
-  type NavTab = 'overview' | 'products' | 'dealers' | 'enquiries' | 'diseases' | 'blogs' | 'settings' | 'subscribers' | 'system';
+  type NavTab = 'overview' | 'products' | 'dealers' | 'enquiries' | 'quotations' | 'diseases' | 'blogs' | 'settings' | 'subscribers' | 'system';
   const [activeNav, setActiveNav] = useState<NavTab>('overview');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
@@ -86,6 +89,20 @@ export const App: React.FC = () => {
     setActiveNav(tab);
     setMobileSidebarOpen(false);
   };
+
+  // Quotations State (persisted locally in Admin Portal)
+  const [quotations, setQuotations] = useState<Quotation[]>(() => {
+    try {
+      const saved = localStorage.getItem('animex_portal_quotations');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+    return [];
+  });
+  const [selectedPreviewQuotation, setSelectedPreviewQuotation] = useState<Quotation | null>(null);
+  const [quotationPrefillSeed, setQuotationPrefillSeed] = useState<QuotationPrefillSeed | null>(null);
 
   // Core Data States
   const [products, setProducts] = useState<Product[]>(() => {
@@ -688,6 +705,58 @@ export const App: React.FC = () => {
   };
 
   // ==========================================
+  // QUOTATION PDF CRUD & INQUIRY SHORTCUT
+  // ==========================================
+  const handleSaveQuotation = (quote: Quotation) => {
+    setQuotations(prev => {
+      const next = [quote, ...prev.filter(q => q.id !== quote.id)];
+      try {
+        localStorage.setItem('animex_portal_quotations', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+    showToast(`Quotation ${quote.quotationNo} generated!`);
+  };
+
+  const handleUpdateQuotationStatus = (id: string, status: QuotationStatus) => {
+    setQuotations(prev => {
+      const next = prev.map(q => (q.id === id ? { ...q, status } : q));
+      try {
+        localStorage.setItem('animex_portal_quotations', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+    showToast(`Quotation status marked ${status}`);
+  };
+
+  const handleDeleteQuotation = (id: string) => {
+    if (!window.confirm('Delete this saved quotation?')) return;
+    setQuotations(prev => {
+      const next = prev.filter(q => q.id !== id);
+      try {
+        localStorage.setItem('animex_portal_quotations', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+    showToast('Quotation deleted.', 'error');
+  };
+
+  const openQuotationFromEnquiry = (enq: Enquiry) => {
+    const packMatch = enq.message?.match(/Pack Size:\s*([^|(]+)/i);
+    const prodMatch = enq.message?.match(/Product:\s*([^|(\n]+)/i);
+    setQuotationPrefillSeed({
+      firmName: enq.name,
+      contactName: enq.name,
+      phone: enq.phone,
+      productId: enq.productId,
+      productTitle: prodMatch ? prodMatch[1].trim() : undefined,
+      packSize: packMatch ? packMatch[1].trim() : undefined,
+      key: Date.now(),
+    });
+    selectNav('quotations');
+  };
+
+  // ==========================================
   // DISEASE SOLUTIONS CRUD
   // ==========================================
   const openDiseaseModal = (dis?: Disease) => {
@@ -1086,6 +1155,23 @@ export const App: React.FC = () => {
               </span>
             </button>
 
+            <button
+              onClick={() => selectNav('quotations')}
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
+                activeNav === 'quotations'
+                  ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <FileText className="w-4 h-4" />
+                <span>Quotations & PDF</span>
+              </div>
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-emerald-400 border border-slate-700">
+                {quotations.length}
+              </span>
+            </button>
+
             <div className="pt-2.5 px-3 py-1 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
               Content & Veterinary Info
             </div>
@@ -1358,7 +1444,16 @@ export const App: React.FC = () => {
                 <h3 className="text-sm font-extrabold uppercase tracking-wider text-slate-200 mb-4">
                   Quick Owner Management Actions
                 </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                  <button
+                    onClick={() => selectNav('quotations')}
+                    className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 hover:border-amber-500/50 text-left transition-all group"
+                  >
+                    <FileText className="w-5 h-5 text-amber-400 mb-2 group-hover:scale-110 transition-transform" />
+                    <p className="text-xs font-extrabold text-white">Create Quotation PDF</p>
+                    <p className="text-[11px] text-slate-400 mt-0.5">Branded A4 estimate with logo</p>
+                  </button>
+
                   <button
                     onClick={() => openProductModal()}
                     className="p-4 rounded-2xl bg-orange-500/10 border border-orange-500/20 hover:border-orange-500/50 text-left transition-all group"
@@ -1833,6 +1928,15 @@ export const App: React.FC = () => {
                         <option value="IN_PROGRESS">In Progress</option>
                         <option value="COMPLETED">Resolved / Done</option>
                       </select>
+                      <button
+                        type="button"
+                        onClick={() => openQuotationFromEnquiry(e)}
+                        title="Create Branded Quotation PDF"
+                        className="px-2.5 py-2.5 rounded-xl bg-orange-500/15 hover:bg-orange-500/25 text-orange-300 border border-orange-500/30 transition-all shrink-0 text-[11px] font-bold flex items-center gap-1"
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        <span>Quote PDF</span>
+                      </button>
                       <a
                         href={buildEnquiryWhatsAppUrl(e)}
                         target="_blank"
@@ -1896,6 +2000,15 @@ export const App: React.FC = () => {
                           </td>
                           <td className="py-4 px-5 text-right">
                             <div className="flex items-center justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => openQuotationFromEnquiry(e)}
+                                title="Create Branded Quotation PDF"
+                                className="px-2.5 py-2 rounded-xl bg-orange-500/15 hover:bg-orange-500/25 text-orange-300 border border-orange-500/30 transition-all text-[11px] font-bold flex items-center gap-1"
+                              >
+                                <FileText className="w-3.5 h-3.5" />
+                                <span>Quote PDF</span>
+                              </button>
                               <a
                                 href={buildEnquiryWhatsAppUrl(e)}
                                 target="_blank"
@@ -1921,6 +2034,23 @@ export const App: React.FC = () => {
                 </div>
               </div>
             </div>
+          )}
+
+          {/* ========================================================= */}
+          {/* TAB 4B: QUOTATIONS & PRICE ESTIMATE PDF BUILDER           */}
+          {/* ========================================================= */}
+          {activeNav === 'quotations' && (
+            <QuotationManager
+              quotations={quotations}
+              products={products}
+              dealers={dealers}
+              enquiries={enquiries}
+              prefillSeed={quotationPrefillSeed}
+              onSaveQuotation={handleSaveQuotation}
+              onUpdateQuotationStatus={handleUpdateQuotationStatus}
+              onDeleteQuotation={handleDeleteQuotation}
+              onSelectQuotation={(q) => setSelectedPreviewQuotation(q)}
+            />
           )}
 
           {/* ========================================================= */}
@@ -3202,6 +3332,14 @@ export const App: React.FC = () => {
             </form>
           </div>
         </div>
+      )}
+
+      {/* Printable Official Quotation PDF Modal */}
+      {selectedPreviewQuotation && (
+        <QuotationPreviewModal
+          quotation={selectedPreviewQuotation}
+          onClose={() => setSelectedPreviewQuotation(null)}
+        />
       )}
 
     </div>

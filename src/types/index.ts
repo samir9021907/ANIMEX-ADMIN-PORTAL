@@ -100,3 +100,45 @@ export interface AdminStats {
   totalFarmersServed: string;
   monthlyGrowthRate: string;
 }
+
+export type QuotationStatus = 'SENT' | 'ACCEPTED' | 'CONVERTED' | 'REJECTED';
+
+export interface QuotationItem {
+  id: string;
+  productId?: string;
+  itemName: string;
+  packSize: string;
+  quantity: number;
+  unit: string;
+  pricePerUnit: number;
+  amount: number;
+  isFree?: boolean;
+}
+
+export interface QuotationParty {
+  firmName: string;
+  contactName?: string;
+  phone: string;
+  district?: string;
+  state?: string;
+  address?: string;
+}
+
+export interface Quotation {
+  id: string;
+  quotationNo: string;
+  date: string;
+  validUntil: string;
+  party: QuotationParty;
+  items: QuotationItem[];
+  subTotal: number;
+  discount: number;
+  totalAmount: number;
+  amountInWords: string;
+  deliveryTime: string;
+  transportTerms: string;
+  notes?: string;
+  termsAndConditions: string;
+  status: QuotationStatus;
+  createdAt: string;
+}
