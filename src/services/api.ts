@@ -206,7 +206,7 @@ export const deleteEnquiryApi = async (id: string) => {
 // ─── DISEASES ─────────────────────────────────────────────────────────────
 export const getDiseases = async () => {
   try {
-    const res = await fetch(`${API_BASE_URL}/diseases`);
+    const res = await fetch(`${API_BASE_URL}/diseases`, { cache: 'no-store' });
     if (res.ok) {
       const data = await res.json();
       const list = Array.isArray(data) ? data : data.data;
@@ -225,6 +225,46 @@ export const getDiseases = async () => {
   } catch (e) {}
 
   return null;
+};
+
+export const createDiseaseApi = async (diseaseData: any) => {
+  try {
+    const res = await fetch(`${API_BASE_URL}/diseases`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(diseaseData),
+    });
+    return await res.json();
+  } catch (error) {
+    console.warn('API error creating disease:', error);
+    return null;
+  }
+};
+
+export const updateDiseaseApi = async (id: string, diseaseData: any) => {
+  try {
+    const res = await fetch(`${API_BASE_URL}/diseases/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(diseaseData),
+    });
+    return await res.json();
+  } catch (error) {
+    console.warn('API error updating disease:', error);
+    return null;
+  }
+};
+
+export const deleteDiseaseApi = async (id: string) => {
+  try {
+    const res = await fetch(`${API_BASE_URL}/diseases/${id}`, {
+      method: 'DELETE',
+    });
+    return await res.json();
+  } catch (error) {
+    console.warn('API error deleting disease:', error);
+    return null;
+  }
 };
 
 // ─── BLOGS ────────────────────────────────────────────────────────────────

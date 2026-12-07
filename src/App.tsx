@@ -64,6 +64,9 @@ import {
   updateEnquiryStatusApi,
   deleteEnquiryApi,
   getDiseases,
+  createDiseaseApi,
+  updateDiseaseApi,
+  deleteDiseaseApi,
   getBlogs,
   broadcastLiveUpdate,
   API_BASE_URL 
@@ -221,10 +224,11 @@ export const App: React.FC = () => {
   const [diseaseForm, setDiseaseForm] = useState({
     name: '',
     slug: '',
-    category: 'Metabolic & Nutrition',
+    category: 'Metabolic & Parturition',
     summary: '',
     symptoms: '',
-    targetAnimals: ['COW', 'BUFFALO'] as AnimalType[]
+    targetAnimals: ['COW', 'BUFFALO'] as AnimalType[],
+    linkedProductIds: [] as string[],
   });
 
   const [isBlogModalOpen, setIsBlogModalOpen] = useState(false);
@@ -762,62 +766,138 @@ export const App: React.FC = () => {
   const openDiseaseModal = (dis?: Disease) => {
     if (dis) {
       setEditingDisease(dis);
+      const linkedIds = products
+        .filter(p => Array.isArray(p.diseases) && p.diseases.includes(dis.slug))
+        .map(p => p.id);
       setDiseaseForm({
         name: dis.name,
         slug: dis.slug,
         category: dis.category,
         summary: dis.summary,
         symptoms: dis.symptoms,
-        targetAnimals: dis.targetAnimals
+        targetAnimals: dis.targetAnimals,
+        linkedProductIds: linkedIds,
       });
     } else {
       setEditingDisease(null);
       setDiseaseForm({
         name: '',
         slug: '',
-        category: 'Metabolic & Nutrition',
+        category: 'Metabolic & Parturition',
         summary: '',
         symptoms: '',
-        targetAnimals: ['COW', 'BUFFALO']
+        targetAnimals: ['COW', 'BUFFALO'],
+        linkedProductIds: [],
       });
     }
     setIsDiseaseModalOpen(true);
   };
 
-  const handleSaveDisease = (e: React.FormEvent) => {
+  const toggleDiseaseAnimal = (animal: AnimalType) => {
+    setDiseaseForm(prev => ({
+      ...prev,
+      targetAnimals: prev.targetAnimals.includes(animal)
+        ? prev.targetAnimals.filter(a => a !== animal)
+        : [...prev.targetAnimals, animal],
+    }));
+  };
+
+  const toggleDiseaseProduct = (prodId: string) => {
+    setDiseaseForm(prev => ({
+      ...prev,
+      linkedProductIds: prev.linkedProductIds.includes(prodId)
+        ? prev.linkedProductIds.filter(id => id !== prodId)
+        : [...prev.linkedProductIds, prodId],
+    }));
+  };
+
+  const syncProductsForDiseaseSlug = (diseaseSlug: string, linkedIds: string[]) => {
+    const nextProducts = products.map(p => {
+      const currentDis = Array.isArray(p.diseases) ? p.diseases : [];
+      const shouldLink = linkedIds.includes(p.id);
+      if (shouldLink && !currentDis.includes(diseaseSlug)) {
+        return { ...p, diseases: [...currentDis, diseaseSlug] };
+      }
+      if (!shouldLink && currentDis.includes(diseaseSlug)) {
+        return { ...p, diseases: currentDis.filter(d => d !== diseaseSlug) };
+      }
+      return p;
+    });
+    setProducts(nextProducts);
+    broadcastLiveUpdate('animex_live_products', nextProducts);
+  };
+
+  const handleSaveDisease = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!diseaseForm.name) return;
+    if (!diseaseForm.name.trim()) {
+      showToast('Please enter Disease Name.', 'error');
+      return;
+    }
 
     if (editingDisease) {
-      const updated = { ...editingDisease, ...diseaseForm };
-      const nextList = diseases.map(d => d.id === editingDisease.id ? updated : d);
-      setDiseases(nextList);
-      broadcastLiveUpdate('animex_live_diseases', nextList);
-      showToast(`Disease guide "${diseaseForm.name}" updated!`);
-    } else {
-      const newDis: Disease = {
-        id: `dis-${Date.now()}`,
-        name: diseaseForm.name,
-        slug: diseaseForm.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-        category: diseaseForm.category,
-        summary: diseaseForm.summary,
-        symptoms: diseaseForm.symptoms,
-        targetAnimals: diseaseForm.targetAnimals
+      const payload = {
+        name: diseaseForm.name.trim(),
+        category: diseaseForm.category.trim() || 'Metabolic & Parturition',
+        summary: diseaseForm.summary.trim(),
+        symptoms: diseaseForm.symptoms.trim(),
+        targetAnimals: diseaseForm.targetAnimals.length > 0 ? diseaseForm.targetAnimals : (['COW', 'BUFFALO'] as AnimalType[]),
+        linkedProductIds: diseaseForm.linkedProductIds,
       };
-      const nextList = [newDis, ...diseases];
+      const apiRes = await updateDiseaseApi(editingDisease.id, payload);
+      if (!apiRes || apiRes.success === false) {
+        showToast(apiRes?.message || 'Failed to update Disease Solution in database.', 'error');
+        return;
+      }
+      const saved: Disease = apiRes.data ? apiRes.data : { ...editingDisease, ...payload };
+      const nextList = diseases.map(d => d.id === editingDisease.id ? saved : d);
       setDiseases(nextList);
       broadcastLiveUpdate('animex_live_diseases', nextList);
-      showToast(`New disease solution "${diseaseForm.name}" added to portal!`);
+      syncProductsForDiseaseSlug(saved.slug, diseaseForm.linkedProductIds);
+      showToast(`Disease guide "${saved.name}" updated & linked medicines synced live!`);
+    } else {
+      const id = `dis-${Date.now()}`;
+      const rawSlug = diseaseForm.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const slug = rawSlug || id;
+      const newDisPayload = {
+        id,
+        name: diseaseForm.name.trim(),
+        slug,
+        category: diseaseForm.category.trim() || 'Metabolic & Parturition',
+        summary: diseaseForm.summary.trim(),
+        symptoms: diseaseForm.symptoms.trim(),
+        targetAnimals: diseaseForm.targetAnimals.length > 0 ? diseaseForm.targetAnimals : (['COW', 'BUFFALO'] as AnimalType[]),
+        linkedProductIds: diseaseForm.linkedProductIds,
+      };
+      const apiRes = await createDiseaseApi(newDisPayload);
+      if (!apiRes || apiRes.success === false) {
+        showToast(apiRes?.message || 'Failed to add Disease Solution to database.', 'error');
+        return;
+      }
+      const saved: Disease = apiRes.data ? apiRes.data : newDisPayload;
+      const nextList = [saved, ...diseases];
+      setDiseases(nextList);
+      broadcastLiveUpdate('animex_live_diseases', nextList);
+      syncProductsForDiseaseSlug(saved.slug, diseaseForm.linkedProductIds);
+      showToast(`New disease solution "${saved.name}" added to Neon DB & Live Website!`);
     }
     setIsDiseaseModalOpen(false);
   };
 
-  const handleDeleteDisease = (id: string, name: string) => {
-    if (window.confirm(`Delete disease solution guide "${name}"?`)) {
+  const handleDeleteDisease = async (id: string, name: string) => {
+    if (window.confirm(`Delete disease solution guide "${name}" permanently?`)) {
+      const target = diseases.find(d => d.id === id);
+      const apiRes = await deleteDiseaseApi(id);
+      if (!apiRes || apiRes.success === false) {
+        showToast(apiRes?.message || 'Failed to delete disease guide from database.', 'error');
+        return;
+      }
       const nextList = diseases.filter(d => d.id !== id);
       setDiseases(nextList);
       broadcastLiveUpdate('animex_live_diseases', nextList);
-      showToast(`Disease guide deleted.`, 'error');
+      if (target?.slug) {
+        syncProductsForDiseaseSlug(target.slug, []);
+      }
+      showToast(`Disease guide "${name}" deleted from database.`, 'error');
     }
   };
 
@@ -2106,12 +2186,35 @@ export const App: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap gap-1 pt-2">
-                      {dis.targetAnimals.map(a => (
-                        <span key={a} className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
-                          {a}
-                        </span>
-                      ))}
+                    <div className="space-y-2 pt-2">
+                      <div className="flex flex-wrap gap-1">
+                        {dis.targetAnimals.map(a => (
+                          <span key={a} className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
+                            {a}
+                          </span>
+                        ))}
+                      </div>
+                      {(() => {
+                        const linkedProds = products.filter(p => Array.isArray(p.diseases) && p.diseases.includes(dis.slug));
+                        return (
+                          <div className="pt-2 border-t border-slate-800/80">
+                            <span className="text-[10px] uppercase font-bold text-emerald-400 block mb-1">
+                              Recommended Medicines ({linkedProds.length}):
+                            </span>
+                            {linkedProds.length > 0 ? (
+                              <div className="flex flex-wrap gap-1">
+                                {linkedProds.map(lp => (
+                                  <span key={lp.id} className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
+                                    {lp.title.split('(')[0].trim()}
+                                  </span>
+                                ))}
+                              </div>
+                            ) : (
+                              <span className="text-[10px] text-slate-500 italic">No medicine linked yet — click Edit to link</span>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </div>
                   </div>
                 ))}
@@ -3145,15 +3248,16 @@ export const App: React.FC = () => {
       {/* ========================================================= */}
       {isDiseaseModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto">
-          <div className="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-2xl my-4 sm:my-8 relative">
+          <div className="w-full max-w-2xl bg-slate-900 border border-slate-700 rounded-2xl sm:rounded-3xl p-4 sm:p-7 shadow-2xl my-4 sm:my-8 max-h-[92vh] overflow-y-auto relative">
             <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-5">
               <div>
                 <h3 className="text-lg font-extrabold text-white">
-                  {editingDisease ? 'Edit Disease Solution' : 'Add New Disease Solution'}
+                  {editingDisease ? 'Edit Disease Solution & Linked Medicines' : 'Add New Disease Solution'}
                 </h3>
-                <p className="text-xs text-slate-400">Veterinary symptom analysis and treatment guide</p>
+                <p className="text-xs text-slate-400">Add symptoms, target animals & auto-link recommended ANIMEX medicines</p>
               </div>
               <button
+                type="button"
                 onClick={() => setIsDiseaseModalOpen(false)}
                 className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white"
               >
@@ -3164,7 +3268,7 @@ export const App: React.FC = () => {
             <form onSubmit={handleSaveDisease} className="space-y-4">
               <div>
                 <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
-                  Disease Name & Common Local Name *
+                  Disease Name &amp; Common Local Name *
                 </label>
                 <input
                   type="text"
@@ -3178,7 +3282,66 @@ export const App: React.FC = () => {
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
-                  Clinical Summary & Cause
+                  Health Category
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Metabolic & Parturition"
+                  value={diseaseForm.category}
+                  onChange={e => setDiseaseForm({ ...diseaseForm, category: e.target.value })}
+                  className="w-full px-3.5 py-2 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs"
+                />
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {[
+                    'Metabolic & Parturition',
+                    'Digestive & Rumen System',
+                    'Hepatic & Immunity',
+                    'Nutritional Deficiency',
+                    'Uterine & Fertility',
+                    'Udder & Mastitis Care',
+                    'Poultry Care',
+                  ].map(cat => (
+                    <button
+                      type="button"
+                      key={cat}
+                      onClick={() => setDiseaseForm({ ...diseaseForm, category: cat })}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-all ${
+                        diseaseForm.category === cat
+                          ? 'bg-emerald-500 text-white border-emerald-400'
+                          : 'bg-slate-800 text-slate-400 hover:text-white border-slate-700'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1.5">
+                  Target Animals
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {(['COW', 'BUFFALO', 'GOAT', 'SHEEP', 'POULTRY', 'HORSE', 'PET'] as AnimalType[]).map(animal => (
+                    <button
+                      type="button"
+                      key={animal}
+                      onClick={() => toggleDiseaseAnimal(animal)}
+                      className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all ${
+                        diseaseForm.targetAnimals.includes(animal)
+                          ? 'bg-orange-500 text-white shadow-md'
+                          : 'bg-slate-800 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {animal}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
+                  Clinical Summary &amp; Cause
                 </label>
                 <textarea
                   rows={2}
@@ -3202,7 +3365,49 @@ export const App: React.FC = () => {
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+              {/* RECOMMENDED ANIMEX MEDICINES AUTO-LINK */}
+              <div className="bg-slate-950/70 p-4 rounded-2xl border border-slate-800 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-[11px] font-bold text-emerald-400 uppercase tracking-wider">
+                    Recommended ANIMEX Medicines (Auto-Show on Website)
+                  </label>
+                  <span className="text-[10px] font-bold text-slate-400">
+                    {diseaseForm.linkedProductIds.length} Selected
+                  </span>
+                </div>
+                <p className="text-[10px] text-slate-400">
+                  Select which medicines cure/support this disease — they will automatically appear under this disease on the live website!
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto pr-1">
+                  {products.map(prod => {
+                    const isLinked = diseaseForm.linkedProductIds.includes(prod.id);
+                    return (
+                      <button
+                        type="button"
+                        key={prod.id}
+                        onClick={() => toggleDiseaseProduct(prod.id)}
+                        className={`p-2.5 rounded-xl border text-left flex items-center gap-2.5 transition-all ${
+                          isLinked
+                            ? 'bg-emerald-500/15 border-emerald-500/50 text-white'
+                            : 'bg-slate-800/80 border-slate-700 text-slate-300 hover:border-slate-500'
+                        }`}
+                      >
+                        <div className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
+                          isLinked ? 'bg-emerald-500 border-emerald-400 text-white' : 'border-slate-500'
+                        }`}>
+                          {isLinked && <Check className="w-3 h-3" />}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold truncate">{prod.title}</p>
+                          <p className="text-[10px] text-slate-400 truncate">{prod.category}</p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800 sticky bottom-0 bg-slate-900 pb-1">
                 <button
                   type="button"
                   onClick={() => setIsDiseaseModalOpen(false)}
@@ -3214,7 +3419,7 @@ export const App: React.FC = () => {
                   type="submit"
                   className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-lg shadow-emerald-500/25"
                 >
-                  Save Disease Solution
+                  {editingDisease ? 'Save Disease & Linked Medicines' : 'Publish Disease Solution'}
                 </button>
               </div>
             </form>
