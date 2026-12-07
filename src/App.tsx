@@ -58,6 +58,7 @@ import {
   deleteProductApi, 
   getDealers, 
   registerDealerApi,
+  updateDealerApi,
   updateDealerStatusApi, 
   deleteDealerApi,
   getEnquiries,
@@ -554,9 +555,13 @@ export const App: React.FC = () => {
   ];
 
   const extractPhoneDigits = (val: string) => {
-    const d = val.replace(/\D/g, '');
-    return d.length === 12 && d.startsWith('91') ? d.slice(2) : d.slice(0, 10);
+    let d = val.replace(/\D/g, '');
+    if (d.length > 10 && d.startsWith('91')) d = d.slice(2);
+    else if (d.length > 10 && d.startsWith('0')) d = d.slice(1);
+    return d.slice(0, 10);
   };
+
+  const countAlphaChars = (val: string) => (val.match(/[a-zA-Z\u0900-\u097F]/g) || []).length;
 
   const openDealerModal = (dealer?: Dealer) => {
     setDealerErrors({});
@@ -593,11 +598,11 @@ export const App: React.FC = () => {
     const errs: Record<string, string> = {};
     const digits = extractPhoneDigits(dealerForm.phone);
 
-    if (!dealerForm.firmName.trim() || dealerForm.firmName.trim().length < 3) {
-      errs.firmName = 'Firm / Store name must be at least 3 characters.';
+    if (!dealerForm.firmName.trim() || dealerForm.firmName.trim().length < 3 || countAlphaChars(dealerForm.firmName) < 2) {
+      errs.firmName = 'Firm / Store name must contain at least 3 characters.';
     }
-    if (!dealerForm.contactName.trim() || dealerForm.contactName.trim().length < 3) {
-      errs.contactName = 'Contact person name must be letters only (min 3 chars).';
+    if (!dealerForm.contactName.trim() || dealerForm.contactName.trim().length < 3 || countAlphaChars(dealerForm.contactName) < 3) {
+      errs.contactName = 'Contact person name must be letters only (min 3 letters).';
     }
     if (!/^[6-9]\d{9}$/.test(digits)) {
       errs.phone = 'Enter valid 10-digit mobile number starting with 6-9.';
@@ -605,8 +610,8 @@ export const App: React.FC = () => {
     if (dealerForm.email.trim() && !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(dealerForm.email.trim())) {
       errs.email = 'Enter a valid email address (e.g. store@gmail.com).';
     }
-    if (!dealerForm.district.trim() || dealerForm.district.trim().length < 2) {
-      errs.district = 'Enter valid District name (letters only).';
+    if (!dealerForm.district.trim() || dealerForm.district.trim().length < 2 || countAlphaChars(dealerForm.district) < 2) {
+      errs.district = 'Enter valid District name (letters only, min 2 letters).';
     }
     if (!dealerForm.state.trim()) {
       errs.state = 'Please select a State.';
@@ -630,40 +635,58 @@ export const App: React.FC = () => {
     };
 
     if (editingDealer) {
-      const updated: Dealer = { ...editingDealer, ...cleanDealerPayload };
-      const nextList = dealers.map(d => d.id === editingDealer.id ? updated : d);
+      const apiRes = await updateDealerApi(editingDealer.id, cleanDealerPayload);
+      if (!apiRes || apiRes.success === false) {
+        showToast(apiRes?.message || 'Failed to update stockist in Neon Database.', 'error');
+        return;
+      }
+      const savedDealer: Dealer = apiRes.data ? apiRes.data : { ...editingDealer, ...cleanDealerPayload };
+      const nextList = dealers.map(d => d.id === editingDealer.id ? savedDealer : d);
       setDealers(nextList);
       broadcastLiveUpdate('animex_live_dealers', nextList);
-      showToast(`Dealer "${cleanDealerPayload.firmName}" updated successfully!`);
+      showToast(`Dealer "${savedDealer.firmName}" updated in Neon Database!`);
     } else {
       const newDealer: Dealer = {
         id: `dlr-${Date.now()}`,
         ...cleanDealerPayload
       };
-      const nextList = [newDealer, ...dealers];
+      const apiRes = await registerDealerApi(newDealer);
+      if (!apiRes || apiRes.success === false) {
+        showToast(apiRes?.message || 'Failed to register stockist in Neon Database.', 'error');
+        return;
+      }
+      const savedDealer: Dealer = apiRes.data ? apiRes.data : newDealer;
+      const nextList = [savedDealer, ...dealers];
       setDealers(nextList);
       broadcastLiveUpdate('animex_live_dealers', nextList);
-      await registerDealerApi(newDealer);
-      showToast(`New stockist "${cleanDealerPayload.firmName}" added to network!`);
+      showToast(`New stockist "${savedDealer.firmName}" saved to Neon DB & Network!`);
     }
     setIsDealerModalOpen(false);
   };
 
   const handleSetDealerStatus = async (id: string, nextStatus: 'APPROVED' | 'REJECTED') => {
+    const apiRes = await updateDealerStatusApi(id, nextStatus);
+    if (!apiRes || apiRes.success === false) {
+      showToast(apiRes?.message || 'Failed to update dealer status in database.', 'error');
+      return;
+    }
     const nextList = dealers.map(d => d.id === id ? { ...d, status: nextStatus } : d);
     setDealers(nextList);
     broadcastLiveUpdate('animex_live_dealers', nextList);
-    await updateDealerStatusApi(id, nextStatus);
     showToast(`Dealer status updated to ${nextStatus}!`);
   };
 
   const handleDeleteDealer = async (id: string, firmName: string) => {
     if (window.confirm(`Delete dealer "${firmName}" permanently?`)) {
+      const apiRes = await deleteDealerApi(id);
+      if (!apiRes || apiRes.success === false) {
+        showToast(apiRes?.message || 'Failed to delete dealer from database.', 'error');
+        return;
+      }
       const nextList = dealers.filter(d => d.id !== id);
       setDealers(nextList);
       broadcastLiveUpdate('animex_live_dealers', nextList);
-      await deleteDealerApi(id);
-      showToast(`Dealer "${firmName}" removed.`, 'error');
+      showToast(`Dealer "${firmName}" removed from database.`, 'error');
     }
   };
 
@@ -3129,7 +3152,7 @@ export const App: React.FC = () => {
                       placeholder="9876543210"
                       value={dealerForm.phone}
                       onChange={e => {
-                        setDealerForm({ ...dealerForm, phone: e.target.value.replace(/\D/g, '').slice(0, 10) });
+                        setDealerForm({ ...dealerForm, phone: extractPhoneDigits(e.target.value) });
                         if (dealerErrors.phone) setDealerErrors(prev => ({ ...prev, phone: '' }));
                       }}
                       className="w-full px-3 py-2.5 bg-transparent text-white text-xs font-mono outline-none"

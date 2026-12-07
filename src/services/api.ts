@@ -141,6 +141,20 @@ export const updateDealerStatusApi = async (id: string, status: string) => {
   }
 };
 
+export const updateDealerApi = async (id: string, dealerData: any) => {
+  try {
+    const res = await fetch(`${API_BASE_URL}/dealers/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(dealerData),
+    });
+    return await res.json();
+  } catch (error) {
+    console.warn('API error updating dealer:', error);
+    return null;
+  }
+};
+
 export const deleteDealerApi = async (id: string) => {
   try {
     const res = await fetch(`${API_BASE_URL}/dealers/${id}`, {
