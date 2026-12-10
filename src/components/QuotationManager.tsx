@@ -42,6 +42,9 @@ interface QuotationManagerProps {
   dealers: Dealer[];
   enquiries: Enquiry[];
   prefillSeed?: QuotationPrefillSeed | null;
+  defaultCompanyGstin?: string;
+  defaultSignatoryName?: string;
+  defaultSignatoryDesignation?: string;
   onSaveQuotation: (quote: Quotation, isEdit?: boolean) => void;
   onUpdateQuotationStatus: (id: string, status: QuotationStatus) => void;
   onDeleteQuotation: (id: string) => void;
@@ -104,6 +107,9 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
   dealers,
   enquiries,
   prefillSeed,
+  defaultCompanyGstin = '',
+  defaultSignatoryName = 'Karan Vijay Rahane',
+  defaultSignatoryDesignation = 'Director — Sales & Supply',
   onSaveQuotation,
   onUpdateQuotationStatus,
   onDeleteQuotation,
@@ -135,10 +141,11 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
   const [preparedBy, setPreparedBy] = useState<string>('Sales & Institutional Desk');
   const [dispatchFrom, setDispatchFrom] = useState<string>('Kopargaon Depot, Maharashtra');
   const [paymentTerms, setPaymentTerms] = useState<string>('100% Advance via NEFT / RTGS / UPI');
-  const [companyGstin, setCompanyGstin] = useState<string>('');
+  const [companyGstin, setCompanyGstin] = useState<string>(defaultCompanyGstin);
   const [deliveryTime, setDeliveryTime] = useState<string>('Within 2-4 Working Days');
   const [transportTerms, setTransportTerms] = useState<string>('As Actual / Free on Bulk Orders');
   const [discount, setDiscount] = useState<number>(0);
+  const [discountLabel, setDiscountLabel] = useState<string>('Special Trade Discount (Flat)');
   const [freightCharges, setFreightCharges] = useState<number>(0);
   const [applyRoundOff, setApplyRoundOff] = useState<boolean>(true);
   const [notes, setNotes] = useState<string>('');
@@ -147,6 +154,9 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
   );
   const [bankDetails, setBankDetails] = useState<QuotationBankDetails>(DEFAULT_BANK_DETAILS);
   const [showBankEditor, setShowBankEditor] = useState<boolean>(false);
+  const [signatoryName, setSignatoryName] = useState<string>(defaultSignatoryName);
+  const [signatoryDesignation, setSignatoryDesignation] = useState<string>(defaultSignatoryDesignation);
+  const [signatoryImage, setSignatoryImage] = useState<string>('');
   const [formError, setFormError] = useState<string>('');
 
   const makeBlankItem = (prod?: Product, packOverride?: string): QuotationItem => {
@@ -383,6 +393,7 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
       items: validItems,
       subTotal,
       discount: Number(discount) || 0,
+      discountLabel: discountLabel.trim() || 'Special Trade Discount (Flat)',
       gstTotal,
       freightCharges: Number(freightCharges) || 0,
       roundOff,
@@ -393,6 +404,9 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
       notes: notes.trim(),
       termsAndConditions: termsAndConditions.trim(),
       bankDetails: { ...bankDetails },
+      signatoryName: signatoryName.trim() || defaultSignatoryName,
+      signatoryDesignation: signatoryDesignation.trim() || defaultSignatoryDesignation,
+      signatoryImage: signatoryImage || undefined,
       status: existing ? existing.status : 'SENT',
       createdAt: existing ? existing.createdAt : new Date().toISOString().split('T')[0],
     };
@@ -428,7 +442,7 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
     setPreparedBy(q.preparedBy || 'Sales & Institutional Desk');
     setDispatchFrom(q.dispatchFrom || 'Kopargaon Depot, Maharashtra');
     setPaymentTerms(q.paymentTerms || '100% Advance via NEFT / RTGS / UPI');
-    setCompanyGstin(q.companyGstin || '');
+    setCompanyGstin(q.companyGstin || defaultCompanyGstin);
     setItems(
       q.items.map((it) =>
         computeItemAmounts({
@@ -442,12 +456,16 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
       )
     );
     setDiscount(q.discount || 0);
+    setDiscountLabel(q.discountLabel || 'Special Trade Discount (Flat)');
     setFreightCharges(q.freightCharges || 0);
     setDeliveryTime(q.deliveryTime);
     setTransportTerms(q.transportTerms);
     setNotes(q.notes || '');
     if (q.termsAndConditions) setTermsAndConditions(q.termsAndConditions);
     if (q.bankDetails) setBankDetails(q.bankDetails);
+    setSignatoryName(q.signatoryName || defaultSignatoryName);
+    setSignatoryDesignation(q.signatoryDesignation || defaultSignatoryDesignation);
+    setSignatoryImage(q.signatoryImage || '');
     setSubView('create');
   };
 
@@ -1085,17 +1103,70 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
                 <span>Sub Total</span>
                 <span className="text-white">₹ {subTotal.toFixed(2)}</span>
               </div>
-              <div className="flex items-center justify-between text-xs font-bold">
-                <span className="text-slate-400">Additional Trade Discount (₹)</span>
-                <input
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  value={discount}
-                  onChange={(e) => setDiscount(Number(e.target.value))}
-                  className="w-28 px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-white text-right font-bold"
-                />
-              </div>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs font-bold">
+                    <span className="text-slate-400">Flat Trade Discount (₹)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={discount}
+                      onChange={(e) => setDiscount(Number(e.target.value))}
+                      className="w-28 px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-white text-right font-bold"
+                    />
+                  </div>
+                  {discount > 0 && (
+                    <input
+                      type="text"
+                      placeholder="Discount reason (e.g. Special Introductory Discount (Flat))"
+                      value={discountLabel}
+                      onChange={(e) => setDiscountLabel(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-amber-200 text-[11px]"
+                    />
+                  )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t border-slate-800/80">
+                  <input
+                    type="text"
+                    placeholder="Signatory Name (e.g. Karan Vijay Rahane)"
+                    value={signatoryName}
+                    onChange={(e) => setSignatoryName(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white text-[11px]"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Designation (e.g. Director — Sales & Supply)"
+                    value={signatoryDesignation}
+                    onChange={(e) => setSignatoryDesignation(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white text-[11px]"
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                  <label className="cursor-pointer hover:text-orange-400 font-bold">
+                    <span>{signatoryImage ? '✓ Digital Signature Loaded (Change)' : '+ Upload Scanned Signature Image (Opt.)'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const reader = new FileReader();
+                        reader.onloadend = () => setSignatoryImage(String(reader.result || ''));
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+                  </label>
+                  {signatoryImage && (
+                    <button
+                      type="button"
+                      onClick={() => setSignatoryImage('')}
+                      className="text-rose-400 hover:underline font-bold"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
               <div className="flex justify-between text-xs font-bold text-slate-400">
                 <span>Total GST / Tax</span>
                 <span className="text-emerald-400">+ ₹ {gstTotal.toFixed(2)}</span>

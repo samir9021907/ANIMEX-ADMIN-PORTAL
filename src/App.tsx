@@ -175,8 +175,8 @@ export const App: React.FC = () => {
           mrp: 750,
           quantity: 10,
           unit: 'Can',
-          pricePerUnit: 560,
-          discountPercent: 5,
+          pricePerUnit: 532,
+          discountPercent: 0,
           gstPercent: 0,
           taxAmount: 0,
           amount: 5320,
@@ -217,6 +217,7 @@ export const App: React.FC = () => {
       ],
       subTotal: 8920,
       discount: 220,
+      discountLabel: 'Special Introductory Discount (Flat)',
       gstTotal: 0,
       freightCharges: 0,
       roundOff: 0,
@@ -235,27 +236,32 @@ export const App: React.FC = () => {
         branch: 'Kopargaon, Maharashtra',
         upiId: 'animex@sbi',
       },
+      signatoryName: 'Karan Vijay Rahane',
+      signatoryDesignation: 'Director — Sales & Supply',
       status: 'SENT',
       createdAt: '2026-12-10',
     };
 
     try {
       const saved = localStorage.getItem('animex_portal_quotations');
-      const alreadySeeded = localStorage.getItem('animex_samir_quote_seeded');
+      const v2Seeded = localStorage.getItem('animex_samir_quote_v2_seeded');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
-          if (!alreadySeeded && !parsed.some((q: Quotation) => q.id === samirStarterQuote.id)) {
-            const merged = [samirStarterQuote, ...parsed];
-            localStorage.setItem('animex_portal_quotations', JSON.stringify(merged));
-            localStorage.setItem('animex_samir_quote_seeded', 'true');
-            return merged;
+          if (!v2Seeded) {
+            const hasStarter = parsed.some((q: Quotation) => q.id === samirStarterQuote.id);
+            const nextList = hasStarter
+              ? parsed.map((q: Quotation) => (q.id === samirStarterQuote.id ? samirStarterQuote : q))
+              : [samirStarterQuote, ...parsed];
+            localStorage.setItem('animex_portal_quotations', JSON.stringify(nextList));
+            localStorage.setItem('animex_samir_quote_v2_seeded', 'true');
+            return nextList;
           }
           return parsed;
         }
       }
       localStorage.setItem('animex_portal_quotations', JSON.stringify([samirStarterQuote]));
-      localStorage.setItem('animex_samir_quote_seeded', 'true');
+      localStorage.setItem('animex_samir_quote_v2_seeded', 'true');
     } catch {}
     return [samirStarterQuote];
   });
@@ -327,12 +333,22 @@ export const App: React.FC = () => {
     return defaults;
   });
 
-  const [companySettings, setCompanySettings] = useState({
-    tollFree: '1800-123-4567',
-    phone: '+91 8999323908',
-    email: 'animexanimalhealthcare@gmail.com',
-    address: '0208/RVN Havaldar Mala, Bahadurpur, Kopargaon Jawalke, Dist. Ahmednagar - 423605, Maharashtra, India',
-    announcement: 'Special Veterinary Monsoon Formulations Now Available Across Maharashtra & Pan-India!'
+  const [companySettings, setCompanySettings] = useState(() => {
+    const defaults = {
+      tollFree: '1800-123-4567',
+      phone: '+91 8999323908',
+      email: 'animexanimalhealthcare@gmail.com',
+      gstin: '',
+      signatoryName: 'Karan Vijay Rahane',
+      signatoryDesignation: 'Director — Sales & Supply',
+      address: '0208/RVN Havaldar Mala, Bahadurpur, Kopargaon Jawalke, Dist. Ahmednagar - 423605, Maharashtra, India',
+      announcement: 'Special Veterinary Monsoon Formulations Now Available Across Maharashtra & Pan-India!'
+    };
+    try {
+      const saved = localStorage.getItem('animex_company_info');
+      if (saved) return { ...defaults, ...JSON.parse(saved) };
+    } catch {}
+    return defaults;
   });
 
   // Filter & Search States
@@ -2419,6 +2435,9 @@ export const App: React.FC = () => {
               dealers={dealers}
               enquiries={enquiries}
               prefillSeed={quotationPrefillSeed}
+              defaultCompanyGstin={companySettings.gstin}
+              defaultSignatoryName={companySettings.signatoryName}
+              defaultSignatoryDesignation={companySettings.signatoryDesignation}
               onSaveQuotation={handleSaveQuotation}
               onUpdateQuotationStatus={handleUpdateQuotationStatus}
               onDeleteQuotation={handleDeleteQuotation}
@@ -2616,6 +2635,43 @@ export const App: React.FC = () => {
                     onChange={e => setCompanySettings({ ...companySettings, email: e.target.value })}
                     className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
                   />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1.5">
+                      Company GSTIN (If GST Registered)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 27ABCDE1234F1Z5"
+                      value={companySettings.gstin || ''}
+                      onChange={e => setCompanySettings({ ...companySettings, gstin: e.target.value.toUpperCase() })}
+                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-xs font-mono text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1.5">
+                      Default Authorized Signatory
+                    </label>
+                    <input
+                      type="text"
+                      value={companySettings.signatoryName || ''}
+                      onChange={e => setCompanySettings({ ...companySettings, signatoryName: e.target.value })}
+                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1.5">
+                      Signatory Designation
+                    </label>
+                    <input
+                      type="text"
+                      value={companySettings.signatoryDesignation || ''}
+                      onChange={e => setCompanySettings({ ...companySettings, signatoryDesignation: e.target.value })}
+                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
+                    />
+                  </div>
                 </div>
 
                 <div>

@@ -156,6 +156,7 @@ export interface Quotation {
   items: QuotationItem[];
   subTotal: number;
   discount: number;
+  discountLabel?: string;
   gstTotal?: number;
   freightCharges?: number;
   roundOff?: number;
@@ -166,6 +167,9 @@ export interface Quotation {
   notes?: string;
   termsAndConditions: string;
   bankDetails?: QuotationBankDetails;
+  signatoryName?: string;
+  signatoryDesignation?: string;
+  signatoryImage?: string;
   status: QuotationStatus;
   createdAt: string;
 }
