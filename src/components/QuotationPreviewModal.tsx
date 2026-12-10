@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Quotation } from '../types';
 import { COMPANY_DETAILS } from '../data/seedData';
-import { Printer, X, CheckCircle2, MessageSquare } from 'lucide-react';
+import { Printer, X, CheckCircle2, MessageSquare, Download } from 'lucide-react';
 
 interface QuotationPreviewModalProps {
   quotation: Quotation;
@@ -27,8 +27,204 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
   companyInfo,
   onClose,
 }) => {
+  const [actionNotice, setActionNotice] = useState<string>('');
+
+  const showNotice = (msg: string) => {
+    setActionNotice(msg);
+    setTimeout(() => setActionNotice(''), 4000);
+  };
+
   const handlePrintPdf = () => {
+    showNotice('Opening Print / Save as PDF view...');
     window.print();
+  };
+
+  const escapeHtml = (val: string) =>
+    String(val || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+  const handleDownloadQuotationFile = () => {
+    const partyBlock = [
+      quotation.party?.firmName,
+      quotation.party?.contactName && quotation.party.contactName !== quotation.party.firmName
+        ? `Attn: ${quotation.party.contactName}`
+        : '',
+      [quotation.party?.address, quotation.party?.district, quotation.party?.state].filter(Boolean).join(', '),
+      partyPhone ? `Mobile: +91 ${partyPhone}` : '',
+      quotation.party?.email ? `Email: ${quotation.party.email}` : '',
+      quotation.party?.gstin ? `GSTIN / DL: ${quotation.party.gstin}` : '',
+    ]
+      .filter(Boolean)
+      .map((line) => `<div>${escapeHtml(line || '')}</div>`)
+      .join('');
+
+    const itemRows = quotation.items
+      .map(
+        (item, idx) => `
+      <tr>
+        <td style="text-align:center;">${idx + 1}</td>
+        <td>
+          <strong>${escapeHtml(item.itemName)}</strong>${item.isFree ? ' <span class="badge-free">FREE / SCHEME</span>' : ''}
+          <div style="font-size:10px;color:#475569;">Pack: ${escapeHtml(item.packSize || '-')}${item.sku ? ` | SKU: ${escapeHtml(item.sku)}` : ''}</div>
+        </td>
+        <td style="text-align:center;">${escapeHtml(item.hsn || '2309')}</td>
+        <td style="text-align:right;">${item.mrp && Number(item.mrp) > 0 ? Number(item.mrp).toFixed(2) : '-'}</td>
+        <td style="text-align:center;"><strong>${item.quantity} ${escapeHtml(item.unit)}</strong></td>
+        <td style="text-align:right;">${item.isFree ? '0.00' : Number(item.pricePerUnit || 0).toFixed(2)}</td>
+        <td style="text-align:right;">${item.isFree || !item.discountPercent ? '-' : `${item.discountPercent}%`}</td>
+        <td style="text-align:right;">${item.isFree ? '-' : `${Number(item.gstPercent) || 0}%`}</td>
+        <td style="text-align:right;"><strong>${item.isFree ? '0.00' : Number(item.amount || 0).toFixed(2)}</strong></td>
+      </tr>`
+      )
+      .join('');
+
+    const html = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>ANIMEX Quotation ${escapeHtml(quotation.quotationNo)}</title>
+  <style>
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: #ffffff; color: #0f172a; margin: 0; padding: 24px; font-size: 12px; }
+    .toolbar { max-width: 820px; margin: 0 auto 14px auto; display: flex; justify-content: flex-end; gap: 8px; }
+    .btn { background: #0f172a; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 12px; }
+    .sheet { max-width: 820px; margin: 0 auto; border: 1px solid #cbd5e1; padding: 26px; background: #ffffff; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 14px; gap: 12px; }
+    .q-title { border: 2px solid #0f172a; padding: 4px 12px; font-weight: 900; font-size: 13px; letter-spacing: 2px; display: inline-block; }
+    .grid2 { display: grid; grid-template-columns: 7fr 5fr; gap: 12px; margin-bottom: 12px; }
+    .box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px 12px; background: #ffffff; line-height: 1.5; }
+    .box-head { font-size: 10px; font-weight: 800; text-transform: uppercase; color: #64748b; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; margin-bottom: 6px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 11px; }
+    th, td { border: 1px solid #cbd5e1; padding: 7px 8px; background: #ffffff; }
+    th { border-bottom: 2px solid #0f172a; font-weight: 900; text-transform: uppercase; font-size: 10px; }
+    .badge-free { border: 1px solid #10b981; color: #047857; font-size: 9px; padding: 1px 5px; border-radius: 4px; font-weight: 800; }
+    .totals-row { display: flex; justify-content: space-between; padding: 5px 10px; border-bottom: 1px solid #e2e8f0; }
+    .grand { border-top: 2px solid #0f172a; border-bottom: none; font-weight: 900; font-size: 13px; padding: 8px 10px; }
+    .sign-grid { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 28px; padding-top: 12px; border-top: 1px solid #cbd5e1; }
+    @media print { .no-print { display: none !important; } body { padding: 0; } .sheet { border: 1px solid #cbd5e1; } }
+  </style>
+</head>
+<body>
+  <div class="toolbar no-print">
+    <button class="btn" onclick="window.print()">Print / Save as PDF</button>
+  </div>
+  <div class="sheet">
+    <div class="header">
+      <div>
+        <div style="font-size:18px;font-weight:900;">${escapeHtml(COMPANY_DETAILS.name)}</div>
+        <div style="font-size:11px;font-weight:700;color:#334155;">${escapeHtml(COMPANY_DETAILS.tagline)} &bull; ISO 9001:2015 &amp; GMP Certified</div>
+        <div style="font-size:10.5px;color:#475569;margin-top:4px;">Regd. Office: ${escapeHtml(displayAddress)}</div>
+        <div style="font-size:10.5px;">Helpline: +91 ${escapeHtml(displayPhone)} | Email: ${escapeHtml(displayEmail)}</div>
+      </div>
+      <div style="text-align:right;">
+        <div class="q-title">QUOTATION</div>
+        <div style="font-size:10px;color:#64748b;margin-top:3px;">COMMERCIAL PRICE OFFER</div>
+        <div style="font-size:10.5px;margin-top:4px;">CIN: <strong>${escapeHtml(COMPANY_DETAILS.cin)}</strong></div>
+        ${quotation.companyGstin ? `<div style="font-size:10.5px;">GSTIN: <strong>${escapeHtml(quotation.companyGstin)}</strong></div>` : ''}
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="box">
+        <div class="box-head">Quotation To (Customer / Medical Store / Dealer)</div>
+        ${partyBlock}
+      </div>
+      <div class="box">
+        <div class="box-head">Quotation Reference Details</div>
+        <div><strong>Quotation No:</strong> ${escapeHtml(quotation.quotationNo)}</div>
+        <div><strong>Date:</strong> ${escapeHtml(quotation.date)}</div>
+        <div><strong>Valid Until:</strong> ${escapeHtml(quotation.validUntil)}</div>
+        ${quotation.referenceNo ? `<div><strong>Inquiry / Ref No:</strong> ${escapeHtml(quotation.referenceNo)}</div>` : ''}
+        <div><strong>Prepared By:</strong> ${escapeHtml(quotation.preparedBy || 'Sales Desk')}</div>
+        <div><strong>Dispatch From:</strong> ${escapeHtml(quotation.dispatchFrom || 'Kopargaon, MH')}</div>
+      </div>
+    </div>
+
+    <div class="box" style="margin-bottom:12px;">
+      <strong>Subject:</strong> ${escapeHtml(quotation.subject || 'Commercial Price Quotation for ANIMEX Veterinary Healthcare Formulations')}
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="text-align:center;">Sr.</th>
+          <th>Product Description &amp; Pack</th>
+          <th style="text-align:center;">HSN</th>
+          <th style="text-align:right;">MRP (₹)</th>
+          <th style="text-align:center;">Qty / Unit</th>
+          <th style="text-align:right;">Rate (₹)</th>
+          <th style="text-align:right;">Disc%</th>
+          <th style="text-align:right;">GST%</th>
+          <th style="text-align:right;">Amount (₹)</th>
+        </tr>
+      </thead>
+      <tbody>${itemRows}</tbody>
+    </table>
+
+    <div class="grid2">
+      <div class="box">
+        <div class="box-head">Total Quoted Amount in Words</div>
+        <div><strong>INR ${escapeHtml(quotation.amountInWords)}</strong></div>
+        ${quotation.notes ? `<div style="margin-top:8px;"><strong>Remarks:</strong> ${escapeHtml(quotation.notes)}</div>` : ''}
+      </div>
+      <div class="box" style="padding:0;">
+        <div class="totals-row"><span>Sub Total</span><strong>₹ ${Number(quotation.subTotal || 0).toFixed(2)}</strong></div>
+        ${quotation.discount > 0 ? `<div class="totals-row"><span>Trade Discount</span><strong>- ₹ ${Number(quotation.discount).toFixed(2)}</strong></div>` : ''}
+        <div class="totals-row"><span>Total GST / Tax</span><strong>${gstTotal > 0 ? `+ ₹ ${gstTotal.toFixed(2)}` : '₹ 0.00 (NIL)'}</strong></div>
+        ${freightCharges > 0 ? `<div class="totals-row"><span>Freight &amp; Packing</span><strong>+ ₹ ${freightCharges.toFixed(2)}</strong></div>` : ''}
+        <div class="totals-row grand"><span>Grand Quoted Total</span><span>₹ ${Number(quotation.totalAmount || 0).toFixed(2)}</span></div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="box">
+        <div class="box-head">Commercial Terms &amp; Conditions</div>
+        <div><strong>Payment:</strong> ${escapeHtml(quotation.paymentTerms || '100% Advance via NEFT / RTGS / UPI')}</div>
+        <div><strong>Delivery:</strong> ${escapeHtml(quotation.deliveryTime)}</div>
+        <div><strong>Transport:</strong> ${escapeHtml(quotation.transportTerms)}</div>
+        <div><strong>Supply Terms:</strong> ${escapeHtml(quotation.termsAndConditions)}</div>
+      </div>
+      <div class="box">
+        <div class="box-head">Bank Details for Payment</div>
+        <div><strong>A/C Name:</strong> ${escapeHtml(bank.accountName)}</div>
+        <div><strong>Bank:</strong> ${escapeHtml(bank.bankName)}</div>
+        <div><strong>A/C No:</strong> ${escapeHtml(bank.accountNo)}</div>
+        <div><strong>IFSC:</strong> ${escapeHtml(bank.ifsc)} | <strong>UPI:</strong> ${escapeHtml(bank.upiId)}</div>
+      </div>
+    </div>
+
+    <div class="sign-grid">
+      <div style="width:200px;border-top:1px solid #64748b;padding-top:4px;font-size:10.5px;">
+        <strong>Customer Acceptance &amp; Seal</strong>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-weight:800;font-size:10.5px;margin-bottom:32px;">For ${escapeHtml(COMPANY_DETAILS.name)}</div>
+        <div style="width:200px;border-top:1px solid #0f172a;padding-top:4px;text-align:center;font-size:10.5px;">
+          <strong>Authorized Signatory</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>`;
+
+    const safeParty = (quotation.party?.firmName || 'Customer')
+      .replace(/[^a-zA-Z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
+    const fileName = `ANIMEX-Quotation-${quotation.quotationNo}-${safeParty}.html`;
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', fileName);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    showNotice(`Downloaded "${fileName}" cleanly!`);
   };
 
   const displayPhone = (companyInfo?.phone || COMPANY_DETAILS.phone || '8999323908').replace(/^\+?91\s*/, '');
@@ -124,6 +320,15 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
 
             <button
               type="button"
+              onClick={handleDownloadQuotationFile}
+              className="bg-sky-600 hover:bg-sky-700 text-white font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow-sm transition-all"
+            >
+              <Download className="w-4 h-4" />
+              <span>Download File</span>
+            </button>
+
+            <button
+              type="button"
               onClick={handlePrintPdf}
               className="bg-slate-900 hover:bg-slate-800 text-white font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow-sm transition-all"
             >
@@ -141,10 +346,15 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
           </div>
         </div>
 
-        <p className="text-[11px] text-slate-600 bg-white border border-slate-200 rounded-xl px-3 py-2 no-print">
-          Click <strong className="text-slate-900">Download PDF / Print</strong> &rarr; select{' '}
-          <strong className="text-slate-900">Save as PDF</strong> to save this crisp pure-white corporate Quotation PDF, then share directly on WhatsApp.
-        </p>
+        {actionNotice ? (
+          <p className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 no-print">
+            {actionNotice}
+          </p>
+        ) : (
+          <p className="text-[11px] text-slate-600 bg-white border border-slate-200 rounded-xl px-3 py-2 no-print">
+            Click <strong className="text-slate-900">Download File</strong> to save directly, <strong className="text-slate-900">Download PDF / Print</strong> &rarr; <strong className="text-slate-900">Save as PDF</strong> for PDF, or <strong className="text-emerald-700">Send on WhatsApp</strong> to share immediately.
+          </p>
+        )}
 
         {/* PURE WHITE A4 CORPORATE QUOTATION DOCUMENT */}
         <div className="overflow-x-auto bg-white">

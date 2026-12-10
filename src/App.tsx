@@ -143,16 +143,121 @@ export const App: React.FC = () => {
     setMobileSidebarOpen(false);
   };
 
-  // Quotations State (persisted locally in Admin Portal)
+  // Quotations State (persisted locally in Admin Portal, pre-seeded with Samir Rahane sample quote)
   const [quotations, setQuotations] = useState<Quotation[]>(() => {
+    const samirStarterQuote: Quotation = {
+      id: 'qtn-samir-rahane-001',
+      quotationNo: 'QTN-2026-001',
+      date: '2026-12-10',
+      validUntil: '2026-12-25',
+      referenceNo: 'Direct Customer Quote',
+      subject: 'Commercial Price Quotation for ANIMEX Veterinary Healthcare Formulations',
+      preparedBy: 'Sales & Institutional Desk',
+      dispatchFrom: 'Kopargaon Depot, Maharashtra',
+      paymentTerms: '100% Advance via NEFT / RTGS / UPI',
+      party: {
+        firmName: 'Samir Rahane',
+        contactName: 'Samir Rahane',
+        phone: '9021590368',
+        email: 'rahanesamir5@gmail.com',
+        district: 'Ahmednagar',
+        state: 'Maharashtra',
+        address: 'Bahadurpur, Tal. Kopargaon, Dist. Ahmednagar - 423605',
+      },
+      items: [
+        {
+          id: 'qi-samir-1',
+          productId: 'prod-1',
+          sku: 'AMX-CAL-GOLD-01',
+          itemName: 'CALCIMEX-GOLD (Liquid Calcium)',
+          packSize: '5 Litre Can',
+          hsn: '2309',
+          mrp: 750,
+          quantity: 10,
+          unit: 'Can',
+          pricePerUnit: 560,
+          discountPercent: 5,
+          gstPercent: 0,
+          taxAmount: 0,
+          amount: 5320,
+        },
+        {
+          id: 'qi-samir-2',
+          productId: 'prod-6',
+          sku: 'AMX-MLK-DS-06',
+          itemName: 'MILKYMEX-DS™ (Chelated Mineral Mixture Powder)',
+          packSize: '5 kg Bucket',
+          hsn: '2309',
+          mrp: 950,
+          quantity: 5,
+          unit: 'Bucket',
+          pricePerUnit: 720,
+          discountPercent: 0,
+          gstPercent: 0,
+          taxAmount: 0,
+          amount: 3600,
+        },
+        {
+          id: 'qi-samir-3',
+          productId: 'prod-4',
+          sku: 'AMX-LIV-04',
+          itemName: 'ANIMEX LIV (Herbal Liver Tonic)',
+          packSize: '1 Litre Bottle',
+          hsn: '2309',
+          mrp: 240,
+          quantity: 2,
+          unit: 'Bottle',
+          pricePerUnit: 0,
+          discountPercent: 0,
+          gstPercent: 0,
+          taxAmount: 0,
+          amount: 0,
+          isFree: true,
+        },
+      ],
+      subTotal: 8920,
+      discount: 220,
+      gstTotal: 0,
+      freightCharges: 0,
+      roundOff: 0,
+      totalAmount: 8700,
+      amountInWords: 'Eight Thousand Seven Hundred Rupees only',
+      deliveryTime: 'Within 2-4 Working Days',
+      transportTerms: 'Free Delivery in Kopargaon / Ahmednagar Area',
+      notes: 'Special Introductory Scheme: 2 Bottles of ANIMEX LIV (1L) Complimentary on this order.',
+      termsAndConditions:
+        '1. Quoted dealer rates are valid until the validity date mentioned. 2. Dispatch starts upon order confirmation & advance UPI/NEFT. 3. Goods once sold will not be taken back unless damaged in transit.',
+      bankDetails: {
+        bankName: 'Indian Overseas Bank',
+        accountName: 'ANIMEX ANIMAL HEALTH CARE PRIVATE LIMITED',
+        accountNo: '083602000001131',
+        ifsc: 'IOBA0000836',
+        branch: 'Kopargaon, Maharashtra',
+        upiId: 'animex@sbi',
+      },
+      status: 'SENT',
+      createdAt: '2026-12-10',
+    };
+
     try {
       const saved = localStorage.getItem('animex_portal_quotations');
+      const alreadySeeded = localStorage.getItem('animex_samir_quote_seeded');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed)) {
+          if (!alreadySeeded && !parsed.some((q: Quotation) => q.id === samirStarterQuote.id)) {
+            const merged = [samirStarterQuote, ...parsed];
+            localStorage.setItem('animex_portal_quotations', JSON.stringify(merged));
+            localStorage.setItem('animex_samir_quote_seeded', 'true');
+            return merged;
+          }
+          return parsed;
+        }
       }
+      localStorage.setItem('animex_portal_quotations', JSON.stringify([samirStarterQuote]));
+      localStorage.setItem('animex_samir_quote_seeded', 'true');
     } catch {}
-    return [];
+    return [samirStarterQuote];
   });
   const [selectedPreviewQuotation, setSelectedPreviewQuotation] = useState<Quotation | null>(null);
   const [quotationPrefillSeed, setQuotationPrefillSeed] = useState<QuotationPrefillSeed | null>(null);
@@ -1273,7 +1378,7 @@ export const App: React.FC = () => {
   // 2. MAIN ADMIN PORTAL (PERMANENT FIXED SIDEBAR)
   // ==========================================
   return (
-    <div className="min-h-screen bg-[#070D1E] text-slate-100 flex font-sans antialiased selection:bg-orange-500 selection:text-white overflow-x-clip">
+    <div id="portal-root-shell" className="min-h-screen bg-[#070D1E] text-slate-100 flex font-sans antialiased selection:bg-orange-500 selection:text-white overflow-x-clip">
       {/* Toast Alert */}
       {toast && (
         <div className={`fixed top-4 left-4 right-4 sm:left-auto sm:top-5 sm:right-5 z-[60] px-4 sm:px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 text-xs sm:text-sm font-semibold border max-w-md sm:ml-auto ${
@@ -1571,7 +1676,7 @@ export const App: React.FC = () => {
       </aside>
 
       {/* --- MAIN PORTAL CONTENT AREA --- */}
-      <div className="flex-1 flex flex-col min-w-0 lg:pl-72">
+      <div className="flex-1 flex flex-col min-w-0 lg:pl-72 no-print">
         {/* Executive Topbar */}
         <header className="h-16 border-b border-slate-800 bg-slate-900/80 backdrop-blur-xl px-3 sm:px-6 flex items-center justify-between gap-2 sticky top-0 z-20">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">

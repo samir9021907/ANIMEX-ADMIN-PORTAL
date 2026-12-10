@@ -66,6 +66,13 @@ body {
     display: none !important;
   }
 
+  #portal-root-shell {
+    display: block !important;
+    min-height: 0 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
   .quotation-print-overlay {
     position: static !important;
     background: #ffffff !important;
@@ -73,6 +80,8 @@ body {
     margin: 0 !important;
     overflow: visible !important;
     max-height: none !important;
+    max-width: none !important;
+    width: 100% !important;
     box-shadow: none !important;
     border: none !important;
     display: block !important;
