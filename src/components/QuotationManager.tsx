@@ -3,10 +3,12 @@ import {
   Quotation,
   QuotationItem,
   QuotationStatus,
+  QuotationBankDetails,
   Product,
   Dealer,
   Enquiry,
 } from '../types';
+import { COMPANY_DETAILS } from '../data/seedData';
 import { convertNumberToWords } from '../utils/numberToWords';
 import {
   Plus,
@@ -19,6 +21,8 @@ import {
   Users,
   MessageSquare,
   UserPlus,
+  Edit3,
+  RotateCcw,
 } from 'lucide-react';
 
 export interface QuotationPrefillSeed {
@@ -38,18 +42,28 @@ interface QuotationManagerProps {
   dealers: Dealer[];
   enquiries: Enquiry[];
   prefillSeed?: QuotationPrefillSeed | null;
-  onSaveQuotation: (quote: Quotation) => void;
+  onSaveQuotation: (quote: Quotation, isEdit?: boolean) => void;
   onUpdateQuotationStatus: (id: string, status: QuotationStatus) => void;
   onDeleteQuotation: (id: string) => void;
   onSelectQuotation: (quote: Quotation) => void;
 }
 
 const UNIT_OPTIONS = ['Can', 'Bottle', 'Litre', 'Pack', 'Bucket', 'Kg', 'Tube', 'Box', 'Nos'];
+const GST_OPTIONS = [0, 5, 12, 18];
+
+const DEFAULT_BANK_DETAILS: QuotationBankDetails = {
+  bankName: 'Indian Overseas Bank',
+  accountName: COMPANY_DETAILS.name,
+  accountNo: '083602000001131',
+  ifsc: 'IOBA0000836',
+  branch: 'Kopargaon, Maharashtra',
+  upiId: 'animex@sbi',
+};
 
 const getDefaultValidUntil = (fromDate: string): string => {
   const base = fromDate ? new Date(fromDate) : new Date();
   if (isNaN(base.getTime())) return '';
-  base.setDate(base.getDate() + 7);
+  base.setDate(base.getDate() + 15);
   return base.toISOString().split('T')[0];
 };
 
@@ -66,7 +80,24 @@ const generateNextQuotationNo = (quotations: Quotation[]): string => {
   return `QTN-${year}-${String(maxSeq + 1).padStart(3, '0')}`;
 };
 
-/** Quotation Builder & Saved Price Estimates hub inside ANIMEX Admin Portal. */
+const computeItemAmounts = (item: QuotationItem): QuotationItem => {
+  if (item.isFree) {
+    return { ...item, taxAmount: 0, amount: 0 };
+  }
+  const qty = Number(item.quantity) || 0;
+  const rate = Number(item.pricePerUnit) || 0;
+  const discPct = Math.min(100, Math.max(0, Number(item.discountPercent) || 0));
+  const gstPct = Math.max(0, Number(item.gstPercent) || 0);
+  const taxable = qty * rate * (1 - discPct / 100);
+  const tax = taxable * (gstPct / 100);
+  return {
+    ...item,
+    taxAmount: Math.round((tax + Number.EPSILON) * 100) / 100,
+    amount: Math.round((taxable + Number.EPSILON) * 100) / 100,
+  };
+};
+
+/** Full-Access White Corporate Quotation Builder & Editor inside ANIMEX Admin Portal. */
 export const QuotationManager: React.FC<QuotationManagerProps> = ({
   quotations,
   products,
@@ -79,6 +110,7 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
   onSelectQuotation,
 }) => {
   const [subView, setSubView] = useState<'create' | 'list'>('create');
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [partyMode, setPartyMode] = useState<'enquiry' | 'dealer' | 'custom'>('custom');
   const [selectedEnquiryId, setSelectedEnquiryId] = useState<string>('');
   const [selectedDealerId, setSelectedDealerId] = useState<string>('');
@@ -87,6 +119,8 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
     firmName: '',
     contactName: '',
     phone: '',
+    email: '',
+    gstin: '',
     district: '',
     state: 'Maharashtra',
     address: '',
@@ -96,13 +130,23 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
   const [quotationNo, setQuotationNo] = useState<string>(() => generateNextQuotationNo(quotations));
   const [date, setDate] = useState<string>(today);
   const [validUntil, setValidUntil] = useState<string>(() => getDefaultValidUntil(today));
+  const [referenceNo, setReferenceNo] = useState<string>('');
+  const [subject, setSubject] = useState<string>('Commercial Price Quotation for ANIMEX Veterinary Healthcare Formulations');
+  const [preparedBy, setPreparedBy] = useState<string>('Sales & Institutional Desk');
+  const [dispatchFrom, setDispatchFrom] = useState<string>('Kopargaon Depot, Maharashtra');
+  const [paymentTerms, setPaymentTerms] = useState<string>('100% Advance via NEFT / RTGS / UPI');
+  const [companyGstin, setCompanyGstin] = useState<string>('');
   const [deliveryTime, setDeliveryTime] = useState<string>('Within 2-4 Working Days');
   const [transportTerms, setTransportTerms] = useState<string>('As Actual / Free on Bulk Orders');
   const [discount, setDiscount] = useState<number>(0);
+  const [freightCharges, setFreightCharges] = useState<number>(0);
+  const [applyRoundOff, setApplyRoundOff] = useState<boolean>(true);
   const [notes, setNotes] = useState<string>('');
   const [termsAndConditions, setTermsAndConditions] = useState<string>(
-    '1. Quoted dealer rates are valid until the validity date mentioned. 2. Dispatch starts upon order confirmation & advance UPI/NEFT.'
+    '1. Quoted dealer rates are valid until the validity date mentioned. 2. Dispatch starts upon order confirmation & advance UPI/NEFT. 3. Goods once sold will not be taken back unless damaged in transit.'
   );
+  const [bankDetails, setBankDetails] = useState<QuotationBankDetails>(DEFAULT_BANK_DETAILS);
+  const [showBankEditor, setShowBankEditor] = useState<boolean>(false);
   const [formError, setFormError] = useState<string>('');
 
   const makeBlankItem = (prod?: Product, packOverride?: string): QuotationItem => {
@@ -111,11 +155,17 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
     return {
       id: `qi-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       productId: chosen?.id || '',
+      sku: chosen?.sku || '',
       itemName: chosen?.title || '',
       packSize: pack,
+      hsn: '2309',
+      mrp: 0,
       quantity: 1,
       unit: pack.toLowerCase().includes('can') || pack.toLowerCase().includes('ltr') ? 'Can' : 'Bottle',
       pricePerUnit: 0,
+      discountPercent: 0,
+      gstPercent: 0,
+      taxAmount: 0,
       amount: 0,
     };
   };
@@ -123,19 +173,56 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
   const [items, setItems] = useState<QuotationItem[]>(() => [makeBlankItem()]);
   const [searchTerm, setSearchTerm] = useState<string>('');
 
+  const resetBuilder = () => {
+    setEditingId(null);
+    setPartyMode('custom');
+    setSelectedEnquiryId('');
+    setSelectedDealerId('');
+    setPartyForm({
+      firmName: '',
+      contactName: '',
+      phone: '',
+      email: '',
+      gstin: '',
+      district: '',
+      state: 'Maharashtra',
+      address: '',
+    });
+    const nowDate = new Date().toISOString().split('T')[0];
+    setQuotationNo(generateNextQuotationNo(quotations));
+    setDate(nowDate);
+    setValidUntil(getDefaultValidUntil(nowDate));
+    setReferenceNo('');
+    setSubject('Commercial Price Quotation for ANIMEX Veterinary Healthcare Formulations');
+    setPreparedBy('Sales & Institutional Desk');
+    setDispatchFrom('Kopargaon Depot, Maharashtra');
+    setPaymentTerms('100% Advance via NEFT / RTGS / UPI');
+    setDeliveryTime('Within 2-4 Working Days');
+    setTransportTerms('As Actual / Free on Bulk Orders');
+    setDiscount(0);
+    setFreightCharges(0);
+    setNotes('');
+    setItems([makeBlankItem()]);
+    setFormError('');
+  };
+
   // Auto-populate whenever user clicks "Quote PDF" from Customer Inquiries
   useEffect(() => {
     if (!prefillSeed) return;
+    setEditingId(null);
     setSubView('create');
     setPartyMode('custom');
     setPartyForm({
       firmName: prefillSeed.firmName || '',
       contactName: prefillSeed.contactName || '',
       phone: prefillSeed.phone || '',
+      email: '',
+      gstin: '',
       district: prefillSeed.district || '',
       state: 'Maharashtra',
       address: '',
     });
+    setReferenceNo('Website Customer Inquiry');
 
     const matchedProd =
       products.find((p) => p.id === prefillSeed.productId) ||
@@ -151,11 +238,17 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
         {
           id: `qi-${Date.now()}`,
           productId: '',
+          sku: '',
           itemName: prefillSeed.productTitle,
           packSize: prefillSeed.packSize || 'Standard Pack',
+          hsn: '2309',
+          mrp: 0,
           quantity: 1,
           unit: 'Can',
           pricePerUnit: 0,
+          discountPercent: 0,
+          gstPercent: 0,
+          taxAmount: 0,
           amount: 0,
         },
       ]);
@@ -171,10 +264,13 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
       firmName: enq.name,
       contactName: enq.name,
       phone: enq.phone,
+      email: enq.email || '',
+      gstin: '',
       district: '',
       state: 'Maharashtra',
       address: '',
     });
+    setReferenceNo(`INQ-${enq.id}`);
 
     const packMatch = enq.message?.match(/Pack Size:\s*([^|(]+)/i);
     const matchedProd =
@@ -193,34 +289,34 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
       firmName: d.firmName,
       contactName: d.contactName,
       phone: d.phone,
+      email: d.email || '',
+      gstin: '',
       district: d.district,
       state: d.state || 'Maharashtra',
       address: d.address,
     });
+    setReferenceNo(`DLR-${d.id}`);
   };
 
   const updateItem = (idx: number, patch: Partial<QuotationItem>) => {
     setItems((prev) =>
       prev.map((item, i) => {
         if (i !== idx) return item;
-        const next = { ...item, ...patch };
-        const qty = Number(next.quantity) || 0;
-        const rate = next.isFree ? 0 : Number(next.pricePerUnit) || 0;
-        next.amount = Math.round((qty * rate + Number.EPSILON) * 100) / 100;
-        return next;
+        return computeItemAmounts({ ...item, ...patch });
       })
     );
   };
 
   const handleSelectProduct = (idx: number, prodId: string) => {
     if (!prodId) {
-      updateItem(idx, { productId: '', itemName: '' });
+      updateItem(idx, { productId: '', sku: '', itemName: '' });
       return;
     }
     const prod = products.find((p) => p.id === prodId);
     if (!prod) return;
     updateItem(idx, {
       productId: prod.id,
+      sku: prod.sku || '',
       itemName: prod.title,
       packSize: prod.variants?.[0] || '1 Litre Bottle',
     });
@@ -230,7 +326,21 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
     () => items.reduce((sum, it) => sum + (it.isFree ? 0 : Number(it.amount) || 0), 0),
     [items]
   );
-  const totalAmount = Math.max(0, subTotal - (Number(discount) || 0));
+
+  const gstTotal = useMemo(() => {
+    const rawTax = items.reduce((sum, it) => sum + (it.isFree ? 0 : Number(it.taxAmount) || 0), 0);
+    if (subTotal <= 0 || Number(discount) <= 0) return Math.round((rawTax + Number.EPSILON) * 100) / 100;
+    const discountFactor = Math.max(0, subTotal - (Number(discount) || 0)) / subTotal;
+    return Math.round((rawTax * discountFactor + Number.EPSILON) * 100) / 100;
+  }, [items, subTotal, discount]);
+
+  const rawTotal = Math.max(
+    0,
+    subTotal - (Number(discount) || 0) + gstTotal + (Number(freightCharges) || 0)
+  );
+  const roundedTotal = applyRoundOff ? Math.round(rawTotal) : Math.round((rawTotal + Number.EPSILON) * 100) / 100;
+  const roundOff = Math.round(((roundedTotal - rawTotal) + Number.EPSILON) * 100) / 100;
+  const totalAmount = roundedTotal;
 
   const handleCreateQuotation = (e: React.FormEvent) => {
     e.preventDefault();
@@ -240,21 +350,32 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
       setFormError('Please enter Party / Customer / Medical Store Name.');
       return;
     }
-    const validItems = items.filter((it) => it.itemName.trim() && Number(it.quantity) > 0);
+    const validItems = items
+      .filter((it) => it.itemName.trim() && Number(it.quantity) > 0)
+      .map(computeItemAmounts);
     if (validItems.length === 0) {
       setFormError('Please add at least one Product with valid quantity.');
       return;
     }
 
+    const existing = editingId ? quotations.find((q) => q.id === editingId) : undefined;
     const newQuote: Quotation = {
-      id: `qtn-${Date.now()}`,
+      id: existing ? existing.id : `qtn-${Date.now()}`,
       quotationNo: quotationNo.trim() || generateNextQuotationNo(quotations),
       date,
       validUntil,
+      referenceNo: referenceNo.trim(),
+      subject: subject.trim() || 'Commercial Price Quotation for ANIMEX Veterinary Healthcare Formulations',
+      preparedBy: preparedBy.trim() || 'Sales & Institutional Desk',
+      dispatchFrom: dispatchFrom.trim() || 'Kopargaon Depot, Maharashtra',
+      paymentTerms: paymentTerms.trim() || '100% Advance via NEFT / RTGS / UPI',
+      companyGstin: companyGstin.trim(),
       party: {
         firmName: partyForm.firmName.trim(),
         contactName: partyForm.contactName.trim(),
         phone: partyForm.phone.trim(),
+        email: partyForm.email.trim(),
+        gstin: partyForm.gstin.trim(),
         district: partyForm.district.trim(),
         state: partyForm.state.trim() || 'Maharashtra',
         address: partyForm.address.trim(),
@@ -262,43 +383,71 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
       items: validItems,
       subTotal,
       discount: Number(discount) || 0,
+      gstTotal,
+      freightCharges: Number(freightCharges) || 0,
+      roundOff,
       totalAmount,
       amountInWords: convertNumberToWords(totalAmount),
       deliveryTime: deliveryTime.trim() || 'Within 2-4 Working Days',
       transportTerms: transportTerms.trim() || 'As Actual',
       notes: notes.trim(),
       termsAndConditions: termsAndConditions.trim(),
-      status: 'SENT',
-      createdAt: new Date().toISOString().split('T')[0],
+      bankDetails: { ...bankDetails },
+      status: existing ? existing.status : 'SENT',
+      createdAt: existing ? existing.createdAt : new Date().toISOString().split('T')[0],
     };
 
-    onSaveQuotation(newQuote);
+    const wasEdit = Boolean(editingId);
+    onSaveQuotation(newQuote, wasEdit);
     onSelectQuotation(newQuote);
-    setQuotationNo(generateNextQuotationNo([newQuote, ...quotations]));
-    setNotes('');
+    setEditingId(null);
+    if (!wasEdit) {
+      setQuotationNo(generateNextQuotationNo([newQuote, ...quotations]));
+      setNotes('');
+    }
   };
 
-  const handleDuplicate = (q: Quotation) => {
+  const loadQuotationIntoForm = (q: Quotation, asEdit: boolean) => {
+    setEditingId(asEdit ? q.id : null);
     setPartyMode('custom');
     setPartyForm({
       firmName: q.party.firmName || '',
       contactName: q.party.contactName || '',
       phone: q.party.phone || '',
+      email: q.party.email || '',
+      gstin: q.party.gstin || '',
       district: q.party.district || '',
       state: q.party.state || 'Maharashtra',
       address: q.party.address || '',
     });
+    setQuotationNo(asEdit ? q.quotationNo : generateNextQuotationNo(quotations));
+    setDate(asEdit ? q.date : new Date().toISOString().split('T')[0]);
+    setValidUntil(asEdit ? q.validUntil : getDefaultValidUntil(new Date().toISOString().split('T')[0]));
+    setReferenceNo(q.referenceNo || '');
+    setSubject(q.subject || 'Commercial Price Quotation for ANIMEX Veterinary Healthcare Formulations');
+    setPreparedBy(q.preparedBy || 'Sales & Institutional Desk');
+    setDispatchFrom(q.dispatchFrom || 'Kopargaon Depot, Maharashtra');
+    setPaymentTerms(q.paymentTerms || '100% Advance via NEFT / RTGS / UPI');
+    setCompanyGstin(q.companyGstin || '');
     setItems(
-      q.items.map((it) => ({
-        ...it,
-        id: `qi-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      }))
+      q.items.map((it) =>
+        computeItemAmounts({
+          ...it,
+          id: asEdit ? it.id : `qi-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          hsn: it.hsn || '2309',
+          mrp: it.mrp || 0,
+          discountPercent: it.discountPercent || 0,
+          gstPercent: it.gstPercent || 0,
+        })
+      )
     );
     setDiscount(q.discount || 0);
+    setFreightCharges(q.freightCharges || 0);
     setDeliveryTime(q.deliveryTime);
     setTransportTerms(q.transportTerms);
     setNotes(q.notes || '');
-    setQuotationNo(generateNextQuotationNo(quotations));
+    if (q.termsAndConditions) setTermsAndConditions(q.termsAndConditions);
+    if (q.bankDetails) setBankDetails(q.bankDetails);
     setSubView('create');
   };
 
@@ -321,10 +470,10 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
         <div>
           <h2 className="text-lg sm:text-xl font-extrabold text-white flex items-center gap-2">
             <FileText className="w-5 h-5 text-orange-400" />
-            <span>Official Quotation & Price Estimate PDF</span>
+            <span>Official White Corporate Quotation &amp; Estimate PDF</span>
           </h2>
           <p className="text-xs text-slate-400 mt-1">
-            Create branded A4 Quotation PDFs with ANIMEX logo, bank details & pack sizes — ready to save as PDF or send on WhatsApp.
+            Complete B2B quotation builder (HSN, MRP, Discount, GST, Freight, Bank Details &amp; Pure White A4 Print PDF).
           </p>
         </div>
 
@@ -339,7 +488,7 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
             }`}
           >
             <Plus className="w-4 h-4" />
-            <span>Create Quotation</span>
+            <span>{editingId ? 'Edit Quotation' : 'Create Quotation'}</span>
           </button>
           <button
             type="button"
@@ -361,18 +510,32 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
           onSubmit={handleCreateQuotation}
           className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 space-y-6 shadow-xl"
         >
+          {editingId && (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-sky-500/15 border border-sky-500/30 text-sky-200 text-xs font-bold">
+              <span>Editing saved Quotation ({quotationNo})</span>
+              <button
+                type="button"
+                onClick={resetBuilder}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-[11px]"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Start New Quote</span>
+              </button>
+            </div>
+          )}
+
           {formError && (
             <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs font-bold">
               {formError}
             </div>
           )}
 
-          {/* Top Grid: Party Details & Quote Info */}
+          {/* Top Grid: Party Details & Quote Metadata */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div className="lg:col-span-7 bg-slate-950/60 p-4 rounded-2xl border border-slate-800 space-y-3">
+            <div className="lg:col-span-6 bg-slate-950/60 p-4 rounded-2xl border border-slate-800 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-extrabold uppercase tracking-wider text-orange-400">
-                  1. Party / Customer Details
+                  1. Party / Customer / Medical Store Details
                 </span>
                 <div className="flex flex-wrap items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800 text-[11px]">
                   <button
@@ -441,10 +604,17 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <input
                   type="text"
-                  placeholder="Customer / Medical Store Name *"
+                  placeholder="Firm / Medical Store Name *"
                   value={partyForm.firmName}
                   onChange={(e) => setPartyForm({ ...partyForm, firmName: e.target.value })}
                   className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs font-bold"
+                />
+                <input
+                  type="text"
+                  placeholder="Contact Person (Attn)"
+                  value={partyForm.contactName}
+                  onChange={(e) => setPartyForm({ ...partyForm, contactName: e.target.value })}
+                  className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs"
                 />
                 <input
                   type="tel"
@@ -454,25 +624,46 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
                   className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs font-mono font-bold"
                 />
                 <input
+                  type="email"
+                  placeholder="Customer Email (Optional)"
+                  value={partyForm.email}
+                  onChange={(e) => setPartyForm({ ...partyForm, email: e.target.value })}
+                  className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs"
+                />
+                <input
                   type="text"
-                  placeholder="City / District (e.g. Kopargaon, Pune)"
+                  placeholder="City / District (e.g. Kopargaon)"
                   value={partyForm.district}
                   onChange={(e) => setPartyForm({ ...partyForm, district: e.target.value })}
                   className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs"
                 />
                 <input
                   type="text"
-                  placeholder="Full Address (Optional)"
+                  placeholder="State (e.g. Maharashtra)"
+                  value={partyForm.state}
+                  onChange={(e) => setPartyForm({ ...partyForm, state: e.target.value })}
+                  className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs"
+                />
+                <input
+                  type="text"
+                  placeholder="Full Address"
                   value={partyForm.address}
                   onChange={(e) => setPartyForm({ ...partyForm, address: e.target.value })}
                   className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs"
                 />
+                <input
+                  type="text"
+                  placeholder="Party GSTIN / Drug Lic No. (Optional)"
+                  value={partyForm.gstin}
+                  onChange={(e) => setPartyForm({ ...partyForm, gstin: e.target.value.toUpperCase() })}
+                  className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs font-mono"
+                />
               </div>
             </div>
 
-            <div className="lg:col-span-5 bg-slate-950/60 p-4 rounded-2xl border border-slate-800 space-y-3">
+            <div className="lg:col-span-6 bg-slate-950/60 p-4 rounded-2xl border border-slate-800 space-y-3">
               <span className="text-xs font-extrabold uppercase tracking-wider text-sky-400 block">
-                2. Quotation Details
+                2. Quotation Particulars &amp; Supply Terms
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div>
@@ -506,7 +697,45 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
                   />
                 </div>
               </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Reference / Inquiry No</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Phone Call / WhatsApp / Direct"
+                    value={referenceNo}
+                    onChange={(e) => setReferenceNo(e.target.value)}
+                    className="w-full px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Prepared By</label>
+                  <input
+                    type="text"
+                    value={preparedBy}
+                    onChange={(e) => setPreparedBy(e.target.value)}
+                    className="w-full px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Payment Terms</label>
+                  <input
+                    type="text"
+                    value={paymentTerms}
+                    onChange={(e) => setPaymentTerms(e.target.value)}
+                    className="w-full px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Dispatch From</label>
+                  <input
+                    type="text"
+                    value={dispatchFrom}
+                    onChange={(e) => setDispatchFrom(e.target.value)}
+                    className="w-full px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs"
+                  />
+                </div>
                 <div>
                   <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Delivery Time</label>
                   <input
@@ -517,12 +746,34 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Transport Terms</label>
+                  <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Transport / Freight</label>
                   <input
                     type="text"
                     value={transportTerms}
                     onChange={(e) => setTransportTerms(e.target.value)}
                     className="w-full px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="sm:col-span-2">
+                  <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Quotation Subject</label>
+                  <input
+                    type="text"
+                    value={subject}
+                    onChange={(e) => setSubject(e.target.value)}
+                    className="w-full px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">ANIMEX GSTIN (Opt.)</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 27ABC..."
+                    value={companyGstin}
+                    onChange={(e) => setCompanyGstin(e.target.value.toUpperCase())}
+                    className="w-full px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-xs"
                   />
                 </div>
               </div>
@@ -533,7 +784,7 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-400">
-                3. Formulations & Quoted Rates
+                3. Products, HSN, MRP, Rates, Discount &amp; GST
               </span>
               <button
                 type="button"
@@ -554,7 +805,7 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
                     key={item.id}
                     className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end bg-slate-950/60 p-3 rounded-xl border border-slate-800"
                   >
-                    <div className="sm:col-span-4">
+                    <div className="sm:col-span-3">
                       <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">
                         Formulation / Product
                       </label>
@@ -603,12 +854,34 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
                       ) : (
                         <input
                           type="text"
-                          placeholder="e.g. 20 ltr"
+                          placeholder="e.g. 1 Litre"
                           value={item.packSize}
                           onChange={(e) => updateItem(idx, { packSize: e.target.value })}
                           className="w-full px-2.5 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sky-300 text-xs font-bold"
                         />
                       )}
+                    </div>
+
+                    <div className="sm:col-span-1">
+                      <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">HSN</label>
+                      <input
+                        type="text"
+                        value={item.hsn || '2309'}
+                        onChange={(e) => updateItem(idx, { hsn: e.target.value })}
+                        className="w-full px-2 py-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 font-mono text-xs"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-1">
+                      <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">MRP (₹)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        value={item.mrp || 0}
+                        onChange={(e) => updateItem(idx, { mrp: Number(e.target.value) })}
+                        className="w-full px-2 py-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 text-xs"
+                      />
                     </div>
 
                     <div className="sm:col-span-1">
@@ -637,10 +910,8 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
                       </select>
                     </div>
 
-                    <div className="sm:col-span-2">
-                      <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">
-                        Quoted Rate (₹)
-                      </label>
+                    <div className="sm:col-span-1">
+                      <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Rate (₹)</label>
                       <input
                         type="number"
                         min={0}
@@ -648,39 +919,71 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
                         disabled={!!item.isFree}
                         value={item.isFree ? 0 : item.pricePerUnit}
                         onChange={(e) => updateItem(idx, { pricePerUnit: Number(e.target.value) })}
-                        placeholder="Enter rate"
-                        className="w-full px-2.5 py-2 rounded-lg bg-slate-800 border border-slate-700 text-orange-300 text-xs font-black"
+                        className="w-full px-2 py-2 rounded-lg bg-slate-800 border border-slate-700 text-orange-300 text-xs font-black"
                       />
                     </div>
 
-                    <div className="sm:col-span-2 flex items-center justify-between gap-1.5">
-                      <div className="flex-1">
-                        <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Total</label>
-                        <div className="px-2.5 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs font-black">
-                          ₹ {item.amount.toFixed(0)}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => updateItem(idx, { isFree: !item.isFree })}
-                        className={`px-2 py-2 rounded-lg text-[10px] font-black border mt-4 ${
-                          item.isFree
-                            ? 'bg-emerald-500 text-white border-emerald-400'
-                            : 'bg-slate-800 text-slate-400 border-slate-700'
-                        }`}
-                        title="Free Scheme"
+                    <div className="sm:col-span-1">
+                      <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Disc%</label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        step="0.5"
+                        disabled={!!item.isFree}
+                        value={item.isFree ? 0 : item.discountPercent || 0}
+                        onChange={(e) => updateItem(idx, { discountPercent: Number(e.target.value) })}
+                        className="w-full px-2 py-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 text-xs"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-1">
+                      <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">GST%</label>
+                      <select
+                        disabled={!!item.isFree}
+                        value={item.isFree ? 0 : item.gstPercent || 0}
+                        onChange={(e) => updateItem(idx, { gstPercent: Number(e.target.value) })}
+                        className="w-full px-1.5 py-2 rounded-lg bg-slate-800 border border-slate-700 text-white text-xs font-bold"
                       >
-                        FREE
-                      </button>
-                      {items.length > 1 && (
+                        {GST_OPTIONS.map((g) => (
+                          <option key={g} value={g}>
+                            {g}%
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="sm:col-span-12 flex items-center justify-between gap-2 pt-1 border-t border-slate-800/70">
+                      <div className="text-[11px] text-slate-400">
+                        Line Taxable Amount: <strong className="text-white">₹ {item.amount.toFixed(2)}</strong>
+                        {(item.taxAmount || 0) > 0 && (
+                          <span className="ml-2 text-emerald-400">(+ GST ₹ {Number(item.taxAmount).toFixed(2)})</span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}
-                          className="p-2 rounded-lg bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 border border-slate-700 mt-4"
+                          onClick={() => updateItem(idx, { isFree: !item.isFree })}
+                          className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black border ${
+                            item.isFree
+                              ? 'bg-emerald-500 text-white border-emerald-400'
+                              : 'bg-slate-800 text-slate-400 border-slate-700'
+                          }`}
+                          title="Free Scheme"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          FREE SCHEME
                         </button>
-                      )}
+                        {items.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}
+                            className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 border border-slate-700"
+                            title="Remove Product Row"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 );
@@ -688,12 +991,12 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
             </div>
           </div>
 
-          {/* 4. Totals & Generate Button */}
+          {/* 4. Terms, Bank Details & Commercial Totals */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 pt-3 border-t border-slate-800">
-            <div className="lg:col-span-7 space-y-2.5">
+            <div className="lg:col-span-7 space-y-3">
               <div>
                 <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">
-                  Terms & Conditions
+                  Terms &amp; Conditions
                 </label>
                 <textarea
                   rows={2}
@@ -704,35 +1007,127 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
               </div>
               <div>
                 <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">
-                  Special Note (Optional)
+                  Special Remarks / Scheme Note (Optional)
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Introductory scheme valid on bulk order of 10+ cans..."
+                  placeholder="e.g. Buy 10 Cans get 1 Can Free — valid for this week only"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs"
                 />
               </div>
+
+              <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-slate-300">
+                    Bank Details on PDF ({bankDetails.bankName} — {bankDetails.accountNo})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowBankEditor(!showBankEditor)}
+                    className="text-[11px] font-bold text-orange-400 hover:underline"
+                  >
+                    {showBankEditor ? 'Hide Bank Editor' : 'Edit Bank / UPI Details'}
+                  </button>
+                </div>
+                {showBankEditor && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                    <input
+                      type="text"
+                      placeholder="Bank Name"
+                      value={bankDetails.bankName}
+                      onChange={(e) => setBankDetails({ ...bankDetails, bankName: e.target.value })}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white text-xs"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Account Holder Name"
+                      value={bankDetails.accountName}
+                      onChange={(e) => setBankDetails({ ...bankDetails, accountName: e.target.value })}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white text-xs"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Account Number"
+                      value={bankDetails.accountNo}
+                      onChange={(e) => setBankDetails({ ...bankDetails, accountNo: e.target.value })}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white font-mono text-xs"
+                    />
+                    <input
+                      type="text"
+                      placeholder="IFSC Code"
+                      value={bankDetails.ifsc}
+                      onChange={(e) => setBankDetails({ ...bankDetails, ifsc: e.target.value.toUpperCase() })}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white font-mono text-xs"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Branch"
+                      value={bankDetails.branch}
+                      onChange={(e) => setBankDetails({ ...bankDetails, branch: e.target.value })}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white text-xs"
+                    />
+                    <input
+                      type="text"
+                      placeholder="UPI ID"
+                      value={bankDetails.upiId}
+                      onChange={(e) => setBankDetails({ ...bankDetails, upiId: e.target.value })}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white font-mono text-xs"
+                    />
+                  </div>
+                )}
+              </div>
             </div>
 
-            <div className="lg:col-span-5 bg-slate-950/70 p-4 rounded-2xl border border-slate-800 space-y-3">
+            <div className="lg:col-span-5 bg-slate-950/70 p-4 rounded-2xl border border-slate-800 space-y-2.5">
               <div className="flex justify-between text-xs font-bold text-slate-400">
                 <span>Sub Total</span>
                 <span className="text-white">₹ {subTotal.toFixed(2)}</span>
               </div>
               <div className="flex items-center justify-between text-xs font-bold">
-                <span className="text-slate-400">Trade Discount (₹)</span>
+                <span className="text-slate-400">Additional Trade Discount (₹)</span>
                 <input
                   type="number"
                   min={0}
+                  step="0.01"
                   value={discount}
                   onChange={(e) => setDiscount(Number(e.target.value))}
-                  className="w-28 px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white text-right font-bold"
+                  className="w-28 px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-white text-right font-bold"
                 />
               </div>
+              <div className="flex justify-between text-xs font-bold text-slate-400">
+                <span>Total GST / Tax</span>
+                <span className="text-emerald-400">+ ₹ {gstTotal.toFixed(2)}</span>
+              </div>
+              <div className="flex items-center justify-between text-xs font-bold">
+                <span className="text-slate-400">Freight &amp; Packing (₹)</span>
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={freightCharges}
+                  onChange={(e) => setFreightCharges(Number(e.target.value))}
+                  className="w-28 px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-white text-right font-bold"
+                />
+              </div>
+              <label className="flex items-center justify-between text-xs font-bold text-slate-400 cursor-pointer">
+                <span className="flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={applyRoundOff}
+                    onChange={(e) => setApplyRoundOff(e.target.checked)}
+                    className="rounded border-slate-600"
+                  />
+                  <span>Auto Round Off</span>
+                </span>
+                <span className="text-slate-300">
+                  {roundOff >= 0 ? `+ ₹ ${roundOff.toFixed(2)}` : `- ₹ ${Math.abs(roundOff).toFixed(2)}`}
+                </span>
+              </label>
+
               <div className="flex justify-between items-center pt-2 border-t border-slate-800">
-                <span className="text-sm font-black text-white">Net Estimated Total</span>
+                <span className="text-sm font-black text-white">Grand Quoted Total</span>
                 <span className="text-xl font-black text-orange-400">₹ {totalAmount.toFixed(2)}</span>
               </div>
               <p className="text-[11px] italic text-slate-400">
@@ -744,7 +1139,7 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
                 className="w-full py-3 rounded-xl bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-orange-500/25 flex items-center justify-center gap-2"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>Save & Generate Official Quotation PDF</span>
+                <span>{editingId ? 'Update & Open White Quotation PDF' : 'Save & Generate White Quotation PDF'}</span>
               </button>
             </div>
           </div>
@@ -817,14 +1212,22 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
                             type="button"
                             onClick={() => onSelectQuotation(q)}
                             className="px-2.5 py-1.5 rounded-lg bg-orange-500/20 hover:bg-orange-500/30 text-orange-300 border border-orange-500/30 font-bold text-[11px] flex items-center gap-1"
-                            title="Open Quotation PDF & WhatsApp Share"
+                            title="Open White Quotation PDF & WhatsApp Share"
                           >
                             <Printer className="w-3.5 h-3.5" />
                             <span>PDF / Share</span>
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleDuplicate(q)}
+                            onClick={() => loadQuotationIntoForm(q, true)}
+                            className="p-1.5 rounded-lg bg-slate-800 hover:bg-sky-500/20 text-slate-300 hover:text-sky-300 border border-slate-700"
+                            title="Edit Quotation"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => loadQuotationIntoForm(q, false)}
                             className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700"
                             title="Duplicate Quote"
                           >

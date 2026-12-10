@@ -106,11 +106,17 @@ export type QuotationStatus = 'SENT' | 'ACCEPTED' | 'CONVERTED' | 'REJECTED';
 export interface QuotationItem {
   id: string;
   productId?: string;
+  sku?: string;
   itemName: string;
   packSize: string;
+  hsn?: string;
+  mrp?: number;
   quantity: number;
   unit: string;
   pricePerUnit: number;
+  discountPercent?: number;
+  gstPercent?: number;
+  taxAmount?: number;
   amount: number;
   isFree?: boolean;
 }
@@ -119,9 +125,20 @@ export interface QuotationParty {
   firmName: string;
   contactName?: string;
   phone: string;
+  email?: string;
+  gstin?: string;
   district?: string;
   state?: string;
   address?: string;
+}
+
+export interface QuotationBankDetails {
+  bankName: string;
+  accountName: string;
+  accountNo: string;
+  ifsc: string;
+  branch: string;
+  upiId: string;
 }
 
 export interface Quotation {
@@ -129,16 +146,37 @@ export interface Quotation {
   quotationNo: string;
   date: string;
   validUntil: string;
+  referenceNo?: string;
+  subject?: string;
+  preparedBy?: string;
+  dispatchFrom?: string;
+  paymentTerms?: string;
+  companyGstin?: string;
   party: QuotationParty;
   items: QuotationItem[];
   subTotal: number;
   discount: number;
+  gstTotal?: number;
+  freightCharges?: number;
+  roundOff?: number;
   totalAmount: number;
   amountInWords: string;
   deliveryTime: string;
   transportTerms: string;
   notes?: string;
   termsAndConditions: string;
+  bankDetails?: QuotationBankDetails;
   status: QuotationStatus;
+  createdAt: string;
+}
+
+export interface PortalAccessUser {
+  id: string;
+  name: string;
+  email: string;
+  password: string;
+  role: string;
+  allowedTabs: string[];
+  active: boolean;
   createdAt: string;
 }

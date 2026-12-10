@@ -47,7 +47,7 @@ import {
   Camera,
   FileText
 } from 'lucide-react';
-import { Product, Dealer, Enquiry, AnimalType, Disease, Blog, Quotation, QuotationStatus } from './types';
+import { Product, Dealer, Enquiry, AnimalType, Disease, Blog, Quotation, QuotationStatus, PortalAccessUser } from './types';
 import { QuotationManager, QuotationPrefillSeed } from './components/QuotationManager';
 import { QuotationPreviewModal } from './components/QuotationPreviewModal';
 import { PRODUCTS, DEALERS, DISEASES, BLOGS, COMPANY_DETAILS } from './data/seedData';
@@ -74,9 +74,53 @@ import {
 } from './services/api';
 
 export const App: React.FC = () => {
-  // Authentication State
+  // Authentication State & Portal Role Access
+  type NavTab = 'overview' | 'products' | 'dealers' | 'enquiries' | 'quotations' | 'diseases' | 'blogs' | 'settings' | 'subscribers' | 'system';
+
+  const PORTAL_TAB_OPTIONS: { id: NavTab; label: string }[] = [
+    { id: 'overview', label: 'Dashboard Overview' },
+    { id: 'products', label: 'Products Catalog' },
+    { id: 'dealers', label: 'Stockists & Dealers' },
+    { id: 'enquiries', label: 'Customer Inquiries' },
+    { id: 'quotations', label: 'Quotations & PDF' },
+    { id: 'diseases', label: 'Disease Solutions' },
+    { id: 'blogs', label: 'Veterinary Articles' },
+    { id: 'subscribers', label: 'Footer Leads & Emails' },
+    { id: 'settings', label: 'Hotline & Portal Access' },
+    { id: 'system', label: 'Neon Cloud Database' },
+  ];
+
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
     return localStorage.getItem('animex_admin_auth') === 'true';
+  });
+  const [portalUsers, setPortalUsers] = useState<PortalAccessUser[]>(() => {
+    try {
+      const saved = localStorage.getItem('animex_portal_users');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+    return [];
+  });
+  const [currentPortalSession, setCurrentPortalSession] = useState<{
+    name: string;
+    role: string;
+    isOwner: boolean;
+    allowedTabs: string[];
+  }>(() => {
+    try {
+      const saved = localStorage.getItem('animex_portal_session');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return { name: 'Karan & Pratik Rahane', role: 'Owner Enterprise', isOwner: true, allowedTabs: ['ALL'] };
+  });
+  const [newAccessForm, setNewAccessForm] = useState({
+    name: '',
+    email: '',
+    password: '',
+    role: 'Sales & Quotation Staff',
+    allowedTabs: ['overview', 'products', 'dealers', 'enquiries', 'quotations'] as string[],
   });
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
@@ -85,11 +129,16 @@ export const App: React.FC = () => {
   const [loginLoading, setLoginLoading] = useState(false);
 
   // Navigation State (Active Tab)
-  type NavTab = 'overview' | 'products' | 'dealers' | 'enquiries' | 'quotations' | 'diseases' | 'blogs' | 'settings' | 'subscribers' | 'system';
   const [activeNav, setActiveNav] = useState<NavTab>('overview');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
+  const hasTabAccess = (tab: NavTab): boolean => {
+    if (currentPortalSession.isOwner || currentPortalSession.allowedTabs.includes('ALL')) return true;
+    return currentPortalSession.allowedTabs.includes(tab);
+  };
+
   const selectNav = (tab: NavTab) => {
+    if (!hasTabAccess(tab)) return;
     setActiveNav(tab);
     setMobileSidebarOpen(false);
   };
@@ -348,7 +397,7 @@ export const App: React.FC = () => {
     }
   };
 
-  // Login Handler
+  // Login Handler (supports Owner & configured Staff Portal Access users)
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError('');
@@ -362,11 +411,43 @@ export const App: React.FC = () => {
         (email === 'admin@animexhealth.com' || email === 'owner@animexhealth.com' || email === 'admin') &&
         (pwd === 'admin123' || pwd === 'animex2026')
       ) {
-        setIsAuthenticated(true);
+        const ownerSession = {
+          name: 'Karan Rahane & Pratik Rahane',
+          role: 'Owner Enterprise',
+          isOwner: true,
+          allowedTabs: ['ALL'],
+        };
+        setCurrentPortalSession(ownerSession);
         localStorage.setItem('animex_admin_auth', 'true');
-        showToast('Welcome Karan Rahane & Pratik Rahane! Connected to Neon Cloud Database.');
+        localStorage.setItem('animex_portal_session', JSON.stringify(ownerSession));
+        setIsAuthenticated(true);
+        showToast('Welcome Karan Rahane & Pratik Rahane! Full Owner Portal access unlocked.');
       } else {
-        setLoginError('Invalid credentials. Please enter authorized Administrator credentials.');
+        const matchedStaff = portalUsers.find(
+          (u) =>
+            u.active &&
+            (u.email.trim().toLowerCase() === email || u.name.trim().toLowerCase() === email) &&
+            u.password === pwd
+        );
+        if (matchedStaff) {
+          const staffSession = {
+            name: matchedStaff.name,
+            role: matchedStaff.role || 'Portal Staff',
+            isOwner: matchedStaff.allowedTabs.includes('ALL'),
+            allowedTabs: matchedStaff.allowedTabs.length > 0 ? matchedStaff.allowedTabs : ['overview', 'quotations'],
+          };
+          setCurrentPortalSession(staffSession);
+          localStorage.setItem('animex_admin_auth', 'true');
+          localStorage.setItem('animex_portal_session', JSON.stringify(staffSession));
+          const firstTab = (staffSession.allowedTabs.includes('ALL')
+            ? 'overview'
+            : staffSession.allowedTabs[0] || 'overview') as NavTab;
+          setActiveNav(firstTab);
+          setIsAuthenticated(true);
+          showToast(`Welcome ${matchedStaff.name} (${staffSession.role})!`);
+        } else {
+          setLoginError('Invalid credentials or access disabled. Please contact Portal Administrator.');
+        }
       }
       setLoginLoading(false);
     }, 400);
@@ -376,6 +457,64 @@ export const App: React.FC = () => {
   const handleLogout = () => {
     setIsAuthenticated(false);
     localStorage.removeItem('animex_admin_auth');
+    localStorage.removeItem('animex_portal_session');
+  };
+
+  // Portal Access CRUD (Owner Only)
+  const savePortalUsers = (nextUsers: PortalAccessUser[]) => {
+    setPortalUsers(nextUsers);
+    try {
+      localStorage.setItem('animex_portal_users', JSON.stringify(nextUsers));
+    } catch {}
+  };
+
+  const handleAddPortalUser = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newAccessForm.name.trim() || !newAccessForm.email.trim() || newAccessForm.password.trim().length < 4) {
+      showToast('Enter Name, Email/Username, and Password (min 4 chars).', 'error');
+      return;
+    }
+    if (newAccessForm.allowedTabs.length === 0) {
+      showToast('Select at least one portal section for access.', 'error');
+      return;
+    }
+    const exists = portalUsers.some(
+      (u) => u.email.trim().toLowerCase() === newAccessForm.email.trim().toLowerCase()
+    );
+    if (exists) {
+      showToast('A portal user with this email/username already exists.', 'error');
+      return;
+    }
+    const created: PortalAccessUser = {
+      id: `usr-${Date.now()}`,
+      name: newAccessForm.name.trim(),
+      email: newAccessForm.email.trim(),
+      password: newAccessForm.password.trim(),
+      role: newAccessForm.role.trim() || 'Portal Staff',
+      allowedTabs: [...newAccessForm.allowedTabs],
+      active: true,
+      createdAt: new Date().toISOString().split('T')[0],
+    };
+    savePortalUsers([created, ...portalUsers]);
+    setNewAccessForm({
+      name: '',
+      email: '',
+      password: '',
+      role: 'Sales & Quotation Staff',
+      allowedTabs: ['overview', 'products', 'dealers', 'enquiries', 'quotations'],
+    });
+    showToast(`Portal access granted to ${created.name}!`);
+  };
+
+  const togglePortalUserTab = (userId: string, tabId: string) => {
+    const next = portalUsers.map((u) => {
+      if (u.id !== userId) return u;
+      const has = u.allowedTabs.includes(tabId);
+      const nextTabs = has ? u.allowedTabs.filter((t) => t !== tabId) : [...u.allowedTabs, tabId];
+      return { ...u, allowedTabs: nextTabs.length > 0 ? nextTabs : ['overview'] };
+    });
+    savePortalUsers(next);
+    showToast('Portal section permissions updated!');
   };
 
   // ==========================================
@@ -734,7 +873,7 @@ export const App: React.FC = () => {
   // ==========================================
   // QUOTATION PDF CRUD & INQUIRY SHORTCUT
   // ==========================================
-  const handleSaveQuotation = (quote: Quotation) => {
+  const handleSaveQuotation = (quote: Quotation, isEdit?: boolean) => {
     setQuotations(prev => {
       const next = [quote, ...prev.filter(q => q.id !== quote.id)];
       try {
@@ -742,7 +881,7 @@ export const App: React.FC = () => {
       } catch {}
       return next;
     });
-    showToast(`Quotation ${quote.quotationNo} generated!`);
+    showToast(isEdit ? `Quotation ${quote.quotationNo} updated!` : `White Quotation ${quote.quotationNo} generated!`);
   };
 
   const handleUpdateQuotationStatus = (id: string, status: QuotationStatus) => {
@@ -1170,9 +1309,9 @@ export const App: React.FC = () => {
               </div>
               <div className="min-w-0">
                 <h2 className="font-extrabold text-white text-sm sm:text-base tracking-tight leading-tight truncate">ANIMEX PORTAL</h2>
-                <span className="text-[10px] font-bold text-orange-400 uppercase tracking-widest flex items-center gap-1.5 mt-0.5">
+                <span className="text-[10px] font-bold text-orange-400 uppercase tracking-widest flex items-center gap-1.5 mt-0.5 truncate">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
-                  Owner Enterprise
+                  {currentPortalSession.role}
                 </span>
               </div>
             </div>
@@ -1186,183 +1325,209 @@ export const App: React.FC = () => {
             </button>
           </div>
 
-          {/* Navigation Items */}
+          {/* Navigation Items (Filtered by Portal Access Permissions) */}
           <div className="p-2.5 sm:p-3 space-y-1">
-            <div className="px-3 py-1 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-              Main Operations
-            </div>
-
-            <button
-              onClick={() => selectNav('overview')}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
-                activeNav === 'overview'
-                  ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <LayoutDashboard className="w-4 h-4" />
-                <span>Dashboard Overview</span>
+            {(hasTabAccess('overview') || hasTabAccess('products') || hasTabAccess('dealers') || hasTabAccess('enquiries') || hasTabAccess('quotations')) && (
+              <div className="px-3 py-1 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+                Main Operations
               </div>
-              <ChevronRight className={`w-3.5 h-3.5 ${activeNav === 'overview' ? 'text-white' : 'text-slate-600'}`} />
-            </button>
+            )}
 
-            <button
-              onClick={() => selectNav('products')}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
-                activeNav === 'products'
-                  ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <Package className="w-4 h-4" />
-                <span>Products Catalog</span>
+            {hasTabAccess('overview') && (
+              <button
+                onClick={() => selectNav('overview')}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
+                  activeNav === 'overview'
+                    ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <LayoutDashboard className="w-4 h-4" />
+                  <span>Dashboard Overview</span>
+                </div>
+                <ChevronRight className={`w-3.5 h-3.5 ${activeNav === 'overview' ? 'text-white' : 'text-slate-600'}`} />
+              </button>
+            )}
+
+            {hasTabAccess('products') && (
+              <button
+                onClick={() => selectNav('products')}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
+                  activeNav === 'products'
+                    ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <Package className="w-4 h-4" />
+                  <span>Products Catalog</span>
+                </div>
+                <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-orange-400 border border-slate-700">
+                  {products.length}
+                </span>
+              </button>
+            )}
+
+            {hasTabAccess('dealers') && (
+              <button
+                onClick={() => selectNav('dealers')}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
+                  activeNav === 'dealers'
+                    ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <Users className="w-4 h-4" />
+                  <span>Stockists & Dealers</span>
+                </div>
+                <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-sky-400 border border-slate-700">
+                  {dealers.length}
+                </span>
+              </button>
+            )}
+
+            {hasTabAccess('enquiries') && (
+              <button
+                onClick={() => selectNav('enquiries')}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
+                  activeNav === 'enquiries'
+                    ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <MessageSquare className="w-4 h-4" />
+                  <span>Customer Inquiries</span>
+                </div>
+                <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-amber-400 border border-slate-700">
+                  {enquiries.length}
+                </span>
+              </button>
+            )}
+
+            {hasTabAccess('quotations') && (
+              <button
+                onClick={() => selectNav('quotations')}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
+                  activeNav === 'quotations'
+                    ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <FileText className="w-4 h-4" />
+                  <span>Quotations & PDF</span>
+                </div>
+                <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-emerald-400 border border-slate-700">
+                  {quotations.length}
+                </span>
+              </button>
+            )}
+
+            {(hasTabAccess('diseases') || hasTabAccess('blogs') || hasTabAccess('subscribers')) && (
+              <div className="pt-2.5 px-3 py-1 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+                Content & Veterinary Info
               </div>
-              <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-orange-400 border border-slate-700">
-                {products.length}
-              </span>
-            </button>
+            )}
 
-            <button
-              onClick={() => selectNav('dealers')}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
-                activeNav === 'dealers'
-                  ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <Users className="w-4 h-4" />
-                <span>Stockists & Dealers</span>
+            {hasTabAccess('diseases') && (
+              <button
+                onClick={() => selectNav('diseases')}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
+                  activeNav === 'diseases'
+                    ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <Stethoscope className="w-4 h-4" />
+                  <span>Disease Solutions</span>
+                </div>
+                <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-emerald-400 border border-slate-700">
+                  {diseases.length}
+                </span>
+              </button>
+            )}
+
+            {hasTabAccess('blogs') && (
+              <button
+                onClick={() => selectNav('blogs')}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
+                  activeNav === 'blogs'
+                    ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <BookOpen className="w-4 h-4" />
+                  <span>Veterinary Articles</span>
+                </div>
+                <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-blue-400 border border-slate-700">
+                  {blogs.length}
+                </span>
+              </button>
+            )}
+
+            {hasTabAccess('subscribers') && (
+              <button
+                onClick={() => selectNav('subscribers')}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
+                  activeNav === 'subscribers'
+                    ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <Mail className="w-4 h-4" />
+                  <span>Footer Leads & Emails</span>
+                </div>
+                <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-purple-400 border border-slate-700">
+                  {subscribers.length}
+                </span>
+              </button>
+            )}
+
+            {(hasTabAccess('settings') || hasTabAccess('system')) && (
+              <div className="pt-2.5 px-3 py-1 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+                System & Config
               </div>
-              <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-sky-400 border border-slate-700">
-                {dealers.length}
-              </span>
-            </button>
+            )}
 
-            <button
-              onClick={() => selectNav('enquiries')}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
-                activeNav === 'enquiries'
-                  ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <MessageSquare className="w-4 h-4" />
-                <span>Customer Inquiries</span>
-              </div>
-              <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-amber-400 border border-slate-700">
-                {enquiries.length}
-              </span>
-            </button>
+            {hasTabAccess('settings') && (
+              <button
+                onClick={() => selectNav('settings')}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
+                  activeNav === 'settings'
+                    ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <Settings className="w-4 h-4" />
+                  <span>Hotline & Portal Access</span>
+                </div>
+                <ChevronRight className="w-3.5 h-3.5 text-slate-600" />
+              </button>
+            )}
 
-            <button
-              onClick={() => selectNav('quotations')}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
-                activeNav === 'quotations'
-                  ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <FileText className="w-4 h-4" />
-                <span>Quotations & PDF</span>
-              </div>
-              <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-emerald-400 border border-slate-700">
-                {quotations.length}
-              </span>
-            </button>
-
-            <div className="pt-2.5 px-3 py-1 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-              Content & Veterinary Info
-            </div>
-
-            <button
-              onClick={() => selectNav('diseases')}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
-                activeNav === 'diseases'
-                  ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <Stethoscope className="w-4 h-4" />
-                <span>Disease Solutions</span>
-              </div>
-              <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-emerald-400 border border-slate-700">
-                {diseases.length}
-              </span>
-            </button>
-
-            <button
-              onClick={() => selectNav('blogs')}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
-                activeNav === 'blogs'
-                  ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <BookOpen className="w-4 h-4" />
-                <span>Veterinary Articles</span>
-              </div>
-              <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-blue-400 border border-slate-700">
-                {blogs.length}
-              </span>
-            </button>
-
-            <button
-              onClick={() => selectNav('subscribers')}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
-                activeNav === 'subscribers'
-                  ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <Mail className="w-4 h-4" />
-                <span>Footer Leads & Emails</span>
-              </div>
-              <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-purple-400 border border-slate-700">
-                {subscribers.length}
-              </span>
-            </button>
-
-            <div className="pt-2.5 px-3 py-1 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-              System & Config
-            </div>
-
-            <button
-              onClick={() => selectNav('settings')}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
-                activeNav === 'settings'
-                  ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <Settings className="w-4 h-4" />
-                <span>Hotline & Profile</span>
-              </div>
-              <ChevronRight className="w-3.5 h-3.5 text-slate-600" />
-            </button>
-
-            <button
-              onClick={() => selectNav('system')}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
-                activeNav === 'system'
-                  ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <Database className="w-4 h-4" />
-                <span>Neon Cloud Database</span>
-              </div>
-              <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-            </button>
+            {hasTabAccess('system') && (
+              <button
+                onClick={() => selectNav('system')}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
+                  activeNav === 'system'
+                    ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <Database className="w-4 h-4" />
+                  <span>Neon Cloud Database</span>
+                </div>
+                <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -2382,6 +2547,202 @@ export const App: React.FC = () => {
                   >
                     Save Changes & Broadcast to Website
                   </button>
+                </div>
+              </div>
+
+              {/* Portal Access & Staff Permissions Manager */}
+              <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-4">
+                  <div>
+                    <h3 className="text-lg font-extrabold text-white flex items-center gap-2">
+                      <Lock className="w-5 h-5 text-orange-400" />
+                      <span>Portal Access &amp; Team Permissions</span>
+                    </h3>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      Add staff or partner portal logins and control exact access to Quotations, Dealers, Inquiries &amp; Products.
+                    </p>
+                  </div>
+                  <span className="text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 self-start">
+                    Logged in: {currentPortalSession.name}
+                  </span>
+                </div>
+
+                <form onSubmit={handleAddPortalUser} className="bg-slate-950/70 p-4 rounded-2xl border border-slate-800 space-y-4">
+                  <div className="text-xs font-extrabold uppercase tracking-wider text-orange-400">
+                    + Grant New Portal Login Access
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <input
+                      type="text"
+                      placeholder="Staff / Partner Full Name *"
+                      value={newAccessForm.name}
+                      onChange={e => setNewAccessForm({ ...newAccessForm, name: e.target.value })}
+                      className="px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs font-bold"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Login Username or Email *"
+                      value={newAccessForm.email}
+                      onChange={e => setNewAccessForm({ ...newAccessForm, email: e.target.value })}
+                      className="px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Login Password (min 4 chars) *"
+                      value={newAccessForm.password}
+                      onChange={e => setNewAccessForm({ ...newAccessForm, password: e.target.value })}
+                      className="px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs font-mono"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Role Title (e.g. Sales & Quotation Desk)"
+                      value={newAccessForm.role}
+                      onChange={e => setNewAccessForm({ ...newAccessForm, role: e.target.value })}
+                      className="px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold uppercase text-slate-400">
+                        Allowed Portal Sections
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setNewAccessForm({
+                            ...newAccessForm,
+                            allowedTabs:
+                              newAccessForm.allowedTabs.length === PORTAL_TAB_OPTIONS.length
+                                ? ['overview', 'quotations']
+                                : PORTAL_TAB_OPTIONS.map(t => t.id),
+                          })
+                        }
+                        className="text-[11px] font-bold text-sky-400 hover:underline"
+                      >
+                        {newAccessForm.allowedTabs.length === PORTAL_TAB_OPTIONS.length ? 'Limit to Quotations' : 'Select All Access'}
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {PORTAL_TAB_OPTIONS.map(tabOpt => {
+                        const checked = newAccessForm.allowedTabs.includes(tabOpt.id);
+                        return (
+                          <button
+                            type="button"
+                            key={tabOpt.id}
+                            onClick={() =>
+                              setNewAccessForm(prev => ({
+                                ...prev,
+                                allowedTabs: checked
+                                  ? prev.allowedTabs.filter(t => t !== tabOpt.id)
+                                  : [...prev.allowedTabs, tabOpt.id],
+                              }))
+                            }
+                            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-all ${
+                              checked
+                                ? 'bg-orange-500 text-white border-orange-400'
+                                : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-white'
+                            }`}
+                          >
+                            {checked ? '✓ ' : '+ '}
+                            {tabOpt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 text-white text-xs font-extrabold shadow-md"
+                  >
+                    + Add Portal Access User
+                  </button>
+                </form>
+
+                {/* Active Portal Access Users List */}
+                <div className="space-y-3">
+                  <div className="text-xs font-bold uppercase text-slate-400">
+                    Authorized Portal Logins ({portalUsers.length + 1})
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-slate-800/60 border border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                    <div>
+                      <div className="font-extrabold text-white">Owner Enterprise (admin@animexhealth.com)</div>
+                      <div className="text-[11px] text-slate-400">All Sections • Permanent Full Access</div>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold text-[10px] self-start sm:self-center">
+                      MASTER OWNER
+                    </span>
+                  </div>
+
+                  {portalUsers.map(u => (
+                    <div key={u.id} className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 space-y-3 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <div className="font-extrabold text-white flex items-center gap-2">
+                            <span>{u.name}</span>
+                            <span className="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-sky-300 border border-slate-700">
+                              {u.role}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-slate-400 font-mono mt-0.5">
+                            Login: {u.email} | Pass: {u.password}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              savePortalUsers(portalUsers.map(x => (x.id === u.id ? { ...x, active: !x.active } : x)));
+                              showToast(u.active ? `${u.name} access paused.` : `${u.name} access activated!`);
+                            }}
+                            className={`px-3 py-1.5 rounded-lg text-[11px] font-bold border ${
+                              u.active
+                                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                            }`}
+                          >
+                            {u.active ? 'Active' : 'Disabled'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!window.confirm(`Remove portal access for "${u.name}"?`)) return;
+                              savePortalUsers(portalUsers.filter(x => x.id !== u.id));
+                              showToast('Portal access user removed.', 'error');
+                            }}
+                            className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 border border-slate-700"
+                            title="Delete User"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-800">
+                        {PORTAL_TAB_OPTIONS.map(tabOpt => {
+                          const has = u.allowedTabs.includes(tabOpt.id);
+                          return (
+                            <button
+                              type="button"
+                              key={tabOpt.id}
+                              onClick={() => togglePortalUserTab(u.id, tabOpt.id)}
+                              className={`px-2 py-1 rounded text-[10px] font-bold border ${
+                                has
+                                  ? 'bg-sky-500/20 text-sky-300 border-sky-500/40'
+                                  : 'bg-slate-800 text-slate-500 border-slate-700'
+                              }`}
+                            >
+                              {has ? '✓ ' : ''}
+                              {tabOpt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
@@ -3566,6 +3927,7 @@ export const App: React.FC = () => {
       {selectedPreviewQuotation && (
         <QuotationPreviewModal
           quotation={selectedPreviewQuotation}
+          companyInfo={companySettings}
           onClose={() => setSelectedPreviewQuotation(null)}
         />
       )}
