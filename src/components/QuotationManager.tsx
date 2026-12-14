@@ -29,7 +29,9 @@ export interface QuotationPrefillSeed {
   firmName: string;
   contactName?: string;
   phone: string;
+  email?: string;
   district?: string;
+  rawMessage?: string;
   productId?: string;
   productTitle?: string;
   packSize?: string;
@@ -98,6 +100,38 @@ const computeItemAmounts = (item: QuotationItem): QuotationItem => {
     taxAmount: Math.round((tax + Number.EPSILON) * 100) / 100,
     amount: Math.round((taxable + Number.EPSILON) * 100) / 100,
   };
+};
+
+const findMatchingProductForInquiry = (
+  products: Product[],
+  productId?: string,
+  productTitle?: string,
+  rawMessage?: string
+): Product | undefined => {
+  if (productId) {
+    const byId = products.find((p) => p.id === productId);
+    if (byId) return byId;
+  }
+  const haystack = `${productTitle || ''} ${rawMessage || ''}`
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ');
+  if (!haystack.trim()) return undefined;
+
+  return (
+    products.find(
+      (p) => productTitle && p.title.toLowerCase().includes(productTitle.toLowerCase())
+    ) ||
+    products.find((p) => {
+      const cleanTitle = p.title.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').trim();
+      const firstToken = cleanTitle.split(/\s+/)[0] || '';
+      const cleanSku = (p.sku || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      return (
+        haystack.includes(cleanTitle) ||
+        (firstToken.length >= 4 && haystack.includes(firstToken)) ||
+        (cleanSku.length >= 4 && haystack.replace(/\s+/g, '').includes(cleanSku))
+      );
+    })
+  );
 };
 
 /** Full-Access White Corporate Quotation Builder & Editor inside ANIMEX Admin Portal. */
@@ -226,7 +260,7 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
       firmName: prefillSeed.firmName || '',
       contactName: prefillSeed.contactName || '',
       phone: prefillSeed.phone || '',
-      email: '',
+      email: prefillSeed.email || '',
       gstin: '',
       district: prefillSeed.district || '',
       state: 'Maharashtra',
@@ -234,13 +268,12 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
     });
     setReferenceNo('Website Customer Inquiry');
 
-    const matchedProd =
-      products.find((p) => p.id === prefillSeed.productId) ||
-      products.find(
-        (p) =>
-          prefillSeed.productTitle &&
-          p.title.toLowerCase().includes(prefillSeed.productTitle.toLowerCase())
-      );
+    const matchedProd = findMatchingProductForInquiry(
+      products,
+      prefillSeed.productId,
+      prefillSeed.productTitle,
+      prefillSeed.rawMessage
+    );
     if (matchedProd) {
       setItems([makeBlankItem(matchedProd, prefillSeed.packSize)]);
     } else if (prefillSeed.productTitle) {
@@ -276,16 +309,19 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
       phone: enq.phone,
       email: enq.email || '',
       gstin: '',
-      district: '',
+      district: enq.district || '',
       state: 'Maharashtra',
       address: '',
     });
     setReferenceNo(`INQ-${enq.id}`);
 
     const packMatch = enq.message?.match(/Pack Size:\s*([^|(]+)/i);
-    const matchedProd =
-      products.find((p) => p.id === enq.productId) ||
-      products.find((p) => enq.message?.toLowerCase().includes(p.title.toLowerCase()));
+    const matchedProd = findMatchingProductForInquiry(
+      products,
+      enq.productId,
+      undefined,
+      enq.message
+    );
     if (matchedProd) {
       setItems([makeBlankItem(matchedProd, packMatch ? packMatch[1].trim() : undefined)]);
     }
@@ -620,62 +656,102 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <input
-                  type="text"
-                  placeholder="Firm / Medical Store Name *"
-                  value={partyForm.firmName}
-                  onChange={(e) => setPartyForm({ ...partyForm, firmName: e.target.value })}
-                  className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs font-bold"
-                />
-                <input
-                  type="text"
-                  placeholder="Contact Person (Attn)"
-                  value={partyForm.contactName}
-                  onChange={(e) => setPartyForm({ ...partyForm, contactName: e.target.value })}
-                  className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs"
-                />
-                <input
-                  type="tel"
-                  placeholder="WhatsApp / Mobile Number"
-                  value={partyForm.phone}
-                  onChange={(e) => setPartyForm({ ...partyForm, phone: e.target.value })}
-                  className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs font-mono font-bold"
-                />
-                <input
-                  type="email"
-                  placeholder="Customer Email (Optional)"
-                  value={partyForm.email}
-                  onChange={(e) => setPartyForm({ ...partyForm, email: e.target.value })}
-                  className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs"
-                />
-                <input
-                  type="text"
-                  placeholder="City / District (e.g. Kopargaon)"
-                  value={partyForm.district}
-                  onChange={(e) => setPartyForm({ ...partyForm, district: e.target.value })}
-                  className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs"
-                />
-                <input
-                  type="text"
-                  placeholder="State (e.g. Maharashtra)"
-                  value={partyForm.state}
-                  onChange={(e) => setPartyForm({ ...partyForm, state: e.target.value })}
-                  className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs"
-                />
-                <input
-                  type="text"
-                  placeholder="Full Address"
-                  value={partyForm.address}
-                  onChange={(e) => setPartyForm({ ...partyForm, address: e.target.value })}
-                  className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs"
-                />
-                <input
-                  type="text"
-                  placeholder="Party GSTIN / Drug Lic No. (Optional)"
-                  value={partyForm.gstin}
-                  onChange={(e) => setPartyForm({ ...partyForm, gstin: e.target.value.toUpperCase() })}
-                  className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs font-mono"
-                />
+                <div>
+                  <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">
+                    Firm / Medical Store Name *
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Shri Krushna Vet & Agro"
+                    value={partyForm.firmName}
+                    onChange={(e) => setPartyForm({ ...partyForm, firmName: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">
+                    Contact Person (Attn)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Nilesh Rahane"
+                    value={partyForm.contactName}
+                    onChange={(e) => setPartyForm({ ...partyForm, contactName: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">
+                    WhatsApp / Mobile Number
+                  </label>
+                  <input
+                    type="tel"
+                    placeholder="e.g. +91 9021590368"
+                    value={partyForm.phone}
+                    onChange={(e) => setPartyForm({ ...partyForm, phone: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs font-mono font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">
+                    Customer Email (Opt.)
+                  </label>
+                  <input
+                    type="email"
+                    placeholder="e.g. customer@gmail.com"
+                    value={partyForm.email}
+                    onChange={(e) => setPartyForm({ ...partyForm, email: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">
+                    City / District
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Kopargaon, Ahmednagar"
+                    value={partyForm.district}
+                    onChange={(e) => setPartyForm({ ...partyForm, district: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">
+                    State
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Maharashtra"
+                    value={partyForm.state}
+                    onChange={(e) => setPartyForm({ ...partyForm, state: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">
+                    Full Shop / Delivery Address
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Shop No, Road, Taluka, Pincode"
+                    value={partyForm.address}
+                    onChange={(e) => setPartyForm({ ...partyForm, address: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">
+                    Party GSTIN / Drug Lic No. (Opt.)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 27ABCDE1234F1Z5"
+                    value={partyForm.gstin}
+                    onChange={(e) => setPartyForm({ ...partyForm, gstin: e.target.value.toUpperCase() })}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs font-mono"
+                  />
+                </div>
               </div>
             </div>
 
@@ -774,8 +850,8 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div className="sm:col-span-2">
+              <div className="space-y-2.5">
+                <div>
                   <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Quotation Subject</label>
                   <input
                     type="text"
@@ -788,7 +864,7 @@ export const QuotationManager: React.FC<QuotationManagerProps> = ({
                   <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">ANIMEX GSTIN (Opt.)</label>
                   <input
                     type="text"
-                    placeholder="e.g. 27ABC..."
+                    placeholder="e.g. 27ABCDE1234F1Z5 (Leave blank if GST Nil)"
                     value={companyGstin}
                     onChange={(e) => setCompanyGstin(e.target.value.toUpperCase())}
                     className="w-full px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono text-xs"

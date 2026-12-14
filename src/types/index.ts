@@ -85,6 +85,7 @@ export interface Enquiry {
   name: string;
   phone: string;
   email?: string;
+  district?: string;
   message: string;
   productId?: string;
   status: 'PENDING' | 'IN_PROGRESS' | 'COMPLETED';

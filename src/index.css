@@ -15,6 +15,24 @@ body {
   color: #F8FAFC;
 }
 
+/* Keep native date picker icons visible and prevent browser autofill from turning dark inputs white */
+input[type="date"],
+input[type="time"],
+input[type="datetime-local"] {
+  color-scheme: dark;
+}
+
+#portal-root-shell input:-webkit-autofill,
+#portal-root-shell input:-webkit-autofill:hover,
+#portal-root-shell input:-webkit-autofill:focus,
+#portal-root-shell textarea:-webkit-autofill,
+#portal-root-shell select:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px #1e293b inset !important;
+  -webkit-text-fill-color: #f8fafc !important;
+  caret-color: #f8fafc !important;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
 /* Glassmorphism helpers */
 .glass-panel {
   background: rgba(15, 23, 42, 0.75);
