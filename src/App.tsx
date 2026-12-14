@@ -412,7 +412,7 @@ export const App: React.FC = () => {
     category: 'Livestock Nutrition',
     excerpt: '',
     content: '',
-    coverImage: '/images/calcimex-gold.jpg'
+    coverImage: ''
   });
 
   // Image Upload States & Handlers
@@ -1207,7 +1207,7 @@ export const App: React.FC = () => {
         category: 'Livestock Nutrition',
         excerpt: '',
         content: '',
-        coverImage: '/images/calcimex-gold.jpg'
+        coverImage: ''
       });
     }
     setIsBlogModalOpen(true);
@@ -1226,7 +1226,7 @@ export const App: React.FC = () => {
       category: blogForm.category.trim() || 'Livestock Nutrition',
       excerpt: blogForm.excerpt.trim(),
       content: blogForm.content.trim() || blogForm.excerpt.trim(),
-      coverImage: blogForm.coverImage.trim() || '/images/calcimex-gold.jpg',
+      coverImage: blogForm.coverImage.trim(),
     };
 
     if (editingBlog) {
@@ -4097,12 +4097,23 @@ export const App: React.FC = () => {
                 />
               </div>
 
-              {/* Blog Cover Image Uploader */}
+              {/* Blog Cover Image Uploader (Optional — No Default Image) */}
               <div className="bg-slate-950/70 p-3.5 rounded-2xl border border-slate-800 space-y-2.5">
-                <label className="block text-[11px] font-bold text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
-                  <Camera className="w-3.5 h-3.5 text-purple-400" />
-                  <span>Article Cover Photo / Infographic</span>
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-[11px] font-bold text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                    <Camera className="w-3.5 h-3.5 text-purple-400" />
+                    <span>Article Cover Photo / Infographic (Optional)</span>
+                  </label>
+                  {blogForm.coverImage && (
+                    <button
+                      type="button"
+                      onClick={() => setBlogForm(prev => ({ ...prev, coverImage: '' }))}
+                      className="text-[11px] font-bold text-rose-400 hover:underline"
+                    >
+                      Remove Photo
+                    </button>
+                  )}
+                </div>
                 <div className="flex items-center gap-3">
                   <div className="w-16 h-16 rounded-xl bg-slate-900 border border-slate-700 overflow-hidden flex items-center justify-center shrink-0">
                     {blogForm.coverImage ? (
@@ -4110,7 +4121,6 @@ export const App: React.FC = () => {
                         src={blogForm.coverImage}
                         alt="Blog Cover"
                         className="w-full h-full object-cover"
-                        onError={(e) => { (e.target as any).src = '/images/calcimex-gold.jpg'; }}
                       />
                     ) : (
                       <ImageIcon className="w-6 h-6 text-slate-600" />
@@ -4118,7 +4128,9 @@ export const App: React.FC = () => {
                   </div>
                   <label className="flex-1 flex flex-col items-center justify-center border border-dashed border-purple-500/40 hover:border-purple-500 bg-purple-500/5 hover:bg-purple-500/10 rounded-xl p-3 cursor-pointer transition-all">
                     <Upload className="w-4 h-4 text-purple-400 mb-1" />
-                    <span className="text-xs font-bold text-white">Upload Article Cover Image</span>
+                    <span className="text-xs font-bold text-white">
+                      {blogForm.coverImage ? 'Change Article Cover Image' : 'Upload Article Cover Image'}
+                    </span>
                     <input
                       type="file"
                       accept="image/*"
