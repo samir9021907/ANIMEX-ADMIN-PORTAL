@@ -284,7 +284,7 @@ export const deleteDiseaseApi = async (id: string) => {
 // ─── BLOGS ────────────────────────────────────────────────────────────────
 export const getBlogs = async () => {
   try {
-    const res = await fetch(`${API_BASE_URL}/blogs`);
+    const res = await fetch(`${API_BASE_URL}/blogs`, { cache: 'no-store' });
     if (res.ok) {
       const data = await res.json();
       const list = Array.isArray(data) ? data : data.data;
@@ -303,6 +303,46 @@ export const getBlogs = async () => {
   } catch (e) {}
 
   return null;
+};
+
+export const createBlogApi = async (blogData: any) => {
+  try {
+    const res = await fetch(`${API_BASE_URL}/blogs`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(blogData),
+    });
+    return await res.json();
+  } catch (error) {
+    console.warn('API error creating blog:', error);
+    return null;
+  }
+};
+
+export const updateBlogApi = async (id: string, blogData: any) => {
+  try {
+    const res = await fetch(`${API_BASE_URL}/blogs/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(blogData),
+    });
+    return await res.json();
+  } catch (error) {
+    console.warn('API error updating blog:', error);
+    return null;
+  }
+};
+
+export const deleteBlogApi = async (id: string) => {
+  try {
+    const res = await fetch(`${API_BASE_URL}/blogs/${id}`, {
+      method: 'DELETE',
+    });
+    return await res.json();
+  } catch (error) {
+    console.warn('API error deleting blog:', error);
+    return null;
+  }
 };
 
 // ─── SYNC HELPER FOR DIRECT TAB-TO-TAB BROADCAST ──────────────────────────

@@ -69,6 +69,9 @@ import {
   updateDiseaseApi,
   deleteDiseaseApi,
   getBlogs,
+  createBlogApi,
+  updateBlogApi,
+  deleteBlogApi,
   broadcastLiveUpdate,
   API_BASE_URL 
 } from './services/api';
@@ -1210,41 +1213,65 @@ export const App: React.FC = () => {
     setIsBlogModalOpen(true);
   };
 
-  const handleSaveBlog = (e: React.FormEvent) => {
+  const handleSaveBlog = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!blogForm.title) return;
+    const cleanTitle = blogForm.title.trim();
+    if (!cleanTitle) {
+      showToast('Please enter Article Title.', 'error');
+      return;
+    }
+
+    const payload = {
+      title: cleanTitle,
+      category: blogForm.category.trim() || 'Livestock Nutrition',
+      excerpt: blogForm.excerpt.trim(),
+      content: blogForm.content.trim() || blogForm.excerpt.trim(),
+      coverImage: blogForm.coverImage.trim() || '/images/calcimex-gold.jpg',
+    };
 
     if (editingBlog) {
-      const updated = { ...editingBlog, ...blogForm };
+      const apiRes = await updateBlogApi(editingBlog.id, payload);
+      if (!apiRes || apiRes.success === false) {
+        showToast(apiRes?.message || 'Failed to update article in Neon Database. Please try again.', 'error');
+        return;
+      }
+      const updated: Blog = apiRes.data ? apiRes.data : { ...editingBlog, ...payload };
       const nextList = blogs.map(b => b.id === editingBlog.id ? updated : b);
       setBlogs(nextList);
       broadcastLiveUpdate('animex_live_blogs', nextList);
-      showToast(`Blog article "${blogForm.title}" updated!`);
+      showToast(`Article "${updated.title}" updated and synced live!`);
     } else {
       const newBlog: Blog = {
         id: `blog-${Date.now()}`,
-        title: blogForm.title,
-        slug: blogForm.title.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-        category: blogForm.category,
-        excerpt: blogForm.excerpt,
-        content: blogForm.content,
-        coverImage: blogForm.coverImage,
-        date: new Date().toLocaleDateString('en-IN')
+        slug: cleanTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `blog-${Date.now()}`,
+        date: new Date().toISOString().split('T')[0],
+        ...payload,
       };
-      const nextList = [newBlog, ...blogs];
+      const apiRes = await createBlogApi(newBlog);
+      if (!apiRes || apiRes.success === false) {
+        showToast(apiRes?.message || 'Failed to publish article to Neon Database. Please try again.', 'error');
+        return;
+      }
+      const savedBlog: Blog = apiRes.data ? apiRes.data : newBlog;
+      const nextList = [savedBlog, ...blogs];
       setBlogs(nextList);
       broadcastLiveUpdate('animex_live_blogs', nextList);
-      showToast(`New veterinary blog "${blogForm.title}" published!`);
+      showToast(`New veterinary article "${savedBlog.title}" published to Neon DB & Website!`);
     }
     setIsBlogModalOpen(false);
   };
 
-  const handleDeleteBlog = (id: string, title: string) => {
-    if (window.confirm(`Delete blog article "${title}"?`)) {
+  const handleDeleteBlog = async (id: string, title: string) => {
+    if (window.confirm(`Delete blog article "${title}" from Neon Database & Website?`)) {
+      const apiRes = await deleteBlogApi(id);
+      if (!apiRes || apiRes.success === false) {
+        showToast(apiRes?.message || 'Failed to delete article from Neon Database.', 'error');
+        return;
+      }
       const nextList = blogs.filter(b => b.id !== id);
       setBlogs(nextList);
       broadcastLiveUpdate('animex_live_blogs', nextList);
-      showToast('Article deleted.', 'error');
+      showToast('Article deleted from Neon Database.', 'error');
     }
   };
 
@@ -3601,7 +3628,7 @@ export const App: React.FC = () => {
       {/* ========================================================= */}
       {isDealerModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto">
-          <div className="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-2xl my-4 sm:my-8 relative">
+          <div className="w-full max-w-xl bg-slate-900 border border-slate-700 rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-2xl my-4 sm:my-8 max-h-[92vh] overflow-y-auto relative">
             <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-5">
               <div>
                 <h3 className="text-lg font-extrabold text-white">
@@ -3977,7 +4004,7 @@ export const App: React.FC = () => {
       {/* ========================================================= */}
       {isBlogModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto">
-          <div className="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-2xl my-4 sm:my-8 relative">
+          <div className="w-full max-w-xl bg-slate-900 border border-slate-700 rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-2xl my-4 sm:my-8 max-h-[92vh] overflow-y-auto relative">
             <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-5">
               <div>
                 <h3 className="text-lg font-extrabold text-white">
@@ -4014,10 +4041,34 @@ export const App: React.FC = () => {
                 </label>
                 <input
                   type="text"
+                  placeholder="e.g. Calcium & Lactation"
                   value={blogForm.category}
                   onChange={e => setBlogForm({ ...blogForm, category: e.target.value })}
                   className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs"
                 />
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {[
+                    'Calcium & Lactation',
+                    'Nutrition & Milk Fat',
+                    'Gut & Rumen Health',
+                    'Udder Health & Immunity',
+                    'Heat Stress & Summer Care',
+                    'Livestock Nutrition',
+                  ].map(cat => (
+                    <button
+                      type="button"
+                      key={cat}
+                      onClick={() => setBlogForm({ ...blogForm, category: cat })}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-all ${
+                        blogForm.category === cat
+                          ? 'bg-purple-500 text-white border-purple-400'
+                          : 'bg-slate-800 text-slate-400 hover:text-white border-slate-700'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div>
@@ -4026,8 +4077,22 @@ export const App: React.FC = () => {
                 </label>
                 <textarea
                   rows={2}
+                  placeholder="Short 1-2 line overview visible on the article card..."
                   value={blogForm.excerpt}
                   onChange={e => setBlogForm({ ...blogForm, excerpt: e.target.value })}
+                  className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
+                  Full Article Content (Scientific Guidelines &amp; Recommendations)
+                </label>
+                <textarea
+                  rows={4}
+                  placeholder="Write detailed veterinary care guidance, product usage & recommendations for farmers..."
+                  value={blogForm.content}
+                  onChange={e => setBlogForm({ ...blogForm, content: e.target.value })}
                   className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs"
                 />
               </div>
@@ -4076,7 +4141,7 @@ export const App: React.FC = () => {
                   type="submit"
                   className="px-5 py-2.5 rounded-xl bg-purple-500 hover:bg-purple-600 text-white text-xs font-bold shadow-lg shadow-purple-500/25"
                 >
-                  Publish Article
+                  {editingBlog ? 'Save Article Changes' : 'Publish Article'}
                 </button>
               </div>
             </form>
