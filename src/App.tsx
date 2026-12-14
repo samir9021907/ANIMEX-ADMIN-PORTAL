@@ -83,11 +83,11 @@ export const App: React.FC = () => {
   const PORTAL_TAB_OPTIONS: { id: NavTab; label: string }[] = [
     { id: 'overview', label: 'Dashboard Overview' },
     { id: 'products', label: 'Products Catalog' },
+    { id: 'diseases', label: 'Disease Solutions' },
     { id: 'dealers', label: 'Stockists & Dealers' },
+    { id: 'blogs', label: 'Veterinary Articles' },
     { id: 'enquiries', label: 'Customer Inquiries' },
     { id: 'quotations', label: 'Quotations & PDF' },
-    { id: 'diseases', label: 'Disease Solutions' },
-    { id: 'blogs', label: 'Veterinary Articles' },
     { id: 'subscribers', label: 'Footer Leads & Emails' },
     { id: 'settings', label: 'Hotline & Portal Access' },
     { id: 'system', label: 'Neon Cloud Database' },
@@ -1476,209 +1476,83 @@ export const App: React.FC = () => {
             </button>
           </div>
 
-          {/* Navigation Items (Filtered by Portal Access Permissions) */}
+          {/* Navigation Items (Ordered 1:1 with Public Website Flow & Filtered by Portal Access) */}
           <div className="p-2.5 sm:p-3 space-y-1">
-            {(hasTabAccess('overview') || hasTabAccess('products') || hasTabAccess('dealers') || hasTabAccess('enquiries') || hasTabAccess('quotations')) && (
-              <div className="px-3 py-1 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                Main Operations
-              </div>
-            )}
-
-            {hasTabAccess('overview') && (
-              <button
-                onClick={() => selectNav('overview')}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
-                  activeNav === 'overview'
-                    ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <LayoutDashboard className="w-4 h-4" />
-                  <span>Dashboard Overview</span>
-                </div>
-                <ChevronRight className={`w-3.5 h-3.5 ${activeNav === 'overview' ? 'text-white' : 'text-slate-600'}`} />
-              </button>
-            )}
-
-            {hasTabAccess('products') && (
-              <button
-                onClick={() => selectNav('products')}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
-                  activeNav === 'products'
-                    ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <Package className="w-4 h-4" />
-                  <span>Products Catalog</span>
-                </div>
-                <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-orange-400 border border-slate-700">
-                  {products.length}
-                </span>
-              </button>
-            )}
-
-            {hasTabAccess('dealers') && (
-              <button
-                onClick={() => selectNav('dealers')}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
-                  activeNav === 'dealers'
-                    ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <Users className="w-4 h-4" />
-                  <span>Stockists & Dealers</span>
-                </div>
-                <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-sky-400 border border-slate-700">
-                  {dealers.length}
-                </span>
-              </button>
-            )}
-
-            {hasTabAccess('enquiries') && (
-              <button
-                onClick={() => selectNav('enquiries')}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
-                  activeNav === 'enquiries'
-                    ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <MessageSquare className="w-4 h-4" />
-                  <span>Customer Inquiries</span>
-                </div>
-                <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-amber-400 border border-slate-700">
-                  {enquiries.length}
-                </span>
-              </button>
-            )}
-
-            {hasTabAccess('quotations') && (
-              <button
-                onClick={() => selectNav('quotations')}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
-                  activeNav === 'quotations'
-                    ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <FileText className="w-4 h-4" />
-                  <span>Quotations & PDF</span>
-                </div>
-                <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-emerald-400 border border-slate-700">
-                  {quotations.length}
-                </span>
-              </button>
-            )}
-
-            {(hasTabAccess('diseases') || hasTabAccess('blogs') || hasTabAccess('subscribers')) && (
-              <div className="pt-2.5 px-3 py-1 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                Content & Veterinary Info
-              </div>
-            )}
-
-            {hasTabAccess('diseases') && (
-              <button
-                onClick={() => selectNav('diseases')}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
-                  activeNav === 'diseases'
-                    ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <Stethoscope className="w-4 h-4" />
-                  <span>Disease Solutions</span>
-                </div>
-                <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-emerald-400 border border-slate-700">
-                  {diseases.length}
-                </span>
-              </button>
-            )}
-
-            {hasTabAccess('blogs') && (
-              <button
-                onClick={() => selectNav('blogs')}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
-                  activeNav === 'blogs'
-                    ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <BookOpen className="w-4 h-4" />
-                  <span>Veterinary Articles</span>
-                </div>
-                <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-blue-400 border border-slate-700">
-                  {blogs.length}
-                </span>
-              </button>
-            )}
-
-            {hasTabAccess('subscribers') && (
-              <button
-                onClick={() => selectNav('subscribers')}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
-                  activeNav === 'subscribers'
-                    ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <Mail className="w-4 h-4" />
-                  <span>Footer Leads & Emails</span>
-                </div>
-                <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-purple-400 border border-slate-700">
-                  {subscribers.length}
-                </span>
-              </button>
-            )}
-
-            {(hasTabAccess('settings') || hasTabAccess('system')) && (
-              <div className="pt-2.5 px-3 py-1 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                System & Config
-              </div>
-            )}
-
-            {hasTabAccess('settings') && (
-              <button
-                onClick={() => selectNav('settings')}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
-                  activeNav === 'settings'
-                    ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <Settings className="w-4 h-4" />
-                  <span>Hotline & Portal Access</span>
-                </div>
-                <ChevronRight className="w-3.5 h-3.5 text-slate-600" />
-              </button>
-            )}
-
-            {hasTabAccess('system') && (
-              <button
-                onClick={() => selectNav('system')}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
-                  activeNav === 'system'
-                    ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <Database className="w-4 h-4" />
-                  <span>Neon Cloud Database</span>
-                </div>
-                <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-              </button>
-            )}
+            {([
+              {
+                title: 'Main Operations (Website Order)',
+                topPad: false,
+                items: [
+                  { id: 'overview', label: 'Dashboard Overview', icon: LayoutDashboard, chevron: true },
+                  { id: 'products', label: 'Products Catalog', icon: Package, count: products.length, badgeClass: 'text-orange-400' },
+                  { id: 'diseases', label: 'Disease Solutions', icon: Stethoscope, count: diseases.length, badgeClass: 'text-emerald-400' },
+                  { id: 'dealers', label: 'Stockists & Dealers', icon: Users, count: dealers.length, badgeClass: 'text-sky-400' },
+                  { id: 'blogs', label: 'Veterinary Articles', icon: BookOpen, count: blogs.length, badgeClass: 'text-blue-400' },
+                  { id: 'enquiries', label: 'Customer Inquiries', icon: MessageSquare, count: enquiries.length, badgeClass: 'text-amber-400' },
+                  { id: 'quotations', label: 'Quotations & PDF', icon: FileText, count: quotations.length, badgeClass: 'text-emerald-400' },
+                  { id: 'subscribers', label: 'Footer Leads & Emails', icon: Mail, count: subscribers.length, badgeClass: 'text-purple-400' },
+                ],
+              },
+              {
+                title: 'System & Config',
+                topPad: true,
+                items: [
+                  { id: 'settings', label: 'Hotline & Portal Access', icon: Settings, chevron: true },
+                  { id: 'system', label: 'Neon Cloud Database', icon: Database, dot: true },
+                ],
+              },
+            ] as {
+              title: string;
+              topPad: boolean;
+              items: {
+                id: NavTab;
+                label: string;
+                icon: React.ComponentType<{ className?: string }>;
+                count?: number;
+                badgeClass?: string;
+                chevron?: boolean;
+                dot?: boolean;
+              }[];
+            }[]).map((group) => {
+              const visibleItems = group.items.filter((item) => hasTabAccess(item.id));
+              if (visibleItems.length === 0) return null;
+              return (
+                <React.Fragment key={group.title}>
+                  <div className={`${group.topPad ? 'pt-2.5 ' : ''}px-3 py-1 text-[10px] font-bold text-slate-500 uppercase tracking-widest`}>
+                    {group.title}
+                  </div>
+                  {visibleItems.map((item) => {
+                    const IconComp = item.icon;
+                    const isActive = activeNav === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        onClick={() => selectNav(item.id)}
+                        className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
+                          isActive
+                            ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-lg shadow-orange-500/25'
+                            : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <IconComp className="w-4 h-4 shrink-0" />
+                          <span className="truncate">{item.label}</span>
+                        </div>
+                        {typeof item.count === 'number' && (
+                          <span className={`text-[11px] px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 shrink-0 ${item.badgeClass}`}>
+                            {item.count}
+                          </span>
+                        )}
+                        {item.chevron && (
+                          <ChevronRight className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-white' : 'text-slate-600'}`} />
+                        )}
+                        {item.dot && <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </React.Fragment>
+              );
+            })}
           </div>
         </div>
 
