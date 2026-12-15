@@ -28,6 +28,8 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
   const [actionNotice, setActionNotice] = useState<string>('');
   const [busyAction, setBusyAction] = useState<'download' | 'whatsapp' | null>(null);
   const cachedPngBlobRef = useRef<Blob | null>(null);
+  const cachedPdfBlobRef = useRef<Blob | null>(null);
+  const prebuildPromiseRef = useRef<Promise<{ png: Blob; pdf: Blob } | null> | null>(null);
   const copiedOnPointerDownRef = useRef<boolean>(false);
 
   const showNotice = (msg: string) => {
@@ -66,8 +68,8 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
   const partyPhone = quotation.party?.phone?.replace(/^\+?91\s*/, '');
 
   const handlePrintPdf = () => {
-    showNotice('Opening Single-Page Pure White Print / Save as PDF view...');
     window.print();
+    showNotice('Single-Page Pure White Print / Save as PDF opened!');
   };
 
   const getFileBaseName = () => {
@@ -98,7 +100,7 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
 
     const captureWidth = 840;
     return html2canvas(sourceEl, {
-      scale: 4,
+      scale: 3,
       backgroundColor: '#ffffff',
       useCORS: true,
       allowTaint: true,
@@ -134,8 +136,7 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
     });
   };
 
-  const generateSinglePagePdfBlob = async (): Promise<Blob> => {
-    const canvas = await captureQuotationCanvas();
+  const buildPdfFromCanvas = (canvas: HTMLCanvasElement): Blob => {
     const imgData = canvas.toDataURL('image/png', 1.0);
     const pdf = new jsPDF({
       orientation: 'portrait',
@@ -158,44 +159,67 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
     }
 
     const xOffset = (pageWidth - renderW) / 2;
-    pdf.addImage(imgData, 'PNG', xOffset, margin, renderW, renderH, undefined, 'SLOW');
+    pdf.addImage(imgData, 'PNG', xOffset, margin, renderW, renderH, undefined, 'FAST');
     return pdf.output('blob');
   };
 
-  const generateQuotationPngBlob = async (): Promise<Blob> => {
-    if (cachedPngBlobRef.current) {
-      return cachedPngBlobRef.current;
-    }
-    const canvas = await captureQuotationCanvas();
-    const blob = await new Promise<Blob>((resolve, reject) => {
+  const buildPngFromCanvas = (canvas: HTMLCanvasElement): Promise<Blob> =>
+    new Promise<Blob>((resolve, reject) => {
       canvas.toBlob(
         (b) => (b ? resolve(b) : reject(new Error('Failed to render Quotation image'))),
         'image/png',
         1.0
       );
     });
-    cachedPngBlobRef.current = blob;
-    return blob;
-  };
 
-  // Pre-render the Quotation PNG photo as soon as modal opens so Send on WhatsApp fires synchronously without popup blocking
-  useEffect(() => {
-    cachedPngBlobRef.current = null;
-    let cancelled = false;
-    const timer = window.setTimeout(async () => {
+  const buildAssetsOnce = (): Promise<{ png: Blob; pdf: Blob } | null> => {
+    if (cachedPngBlobRef.current && cachedPdfBlobRef.current) {
+      return Promise.resolve({ png: cachedPngBlobRef.current, pdf: cachedPdfBlobRef.current });
+    }
+    if (prebuildPromiseRef.current) {
+      return prebuildPromiseRef.current;
+    }
+    const job = (async () => {
       try {
         const canvas = await captureQuotationCanvas();
-        if (cancelled) return;
-        const blob = await new Promise<Blob | null>((resolve) =>
-          canvas.toBlob((b) => resolve(b), 'image/png', 1.0)
-        );
-        if (!cancelled && blob) {
-          cachedPngBlobRef.current = blob;
-        }
+        const [png, pdf] = await Promise.all([
+          buildPngFromCanvas(canvas),
+          Promise.resolve().then(() => buildPdfFromCanvas(canvas)),
+        ]);
+        cachedPngBlobRef.current = png;
+        cachedPdfBlobRef.current = pdf;
+        return { png, pdf };
       } catch {
-        // Fallback will render on demand if pre-capture failed
+        return null;
+      } finally {
+        prebuildPromiseRef.current = null;
       }
-    }, 250);
+    })();
+    prebuildPromiseRef.current = job;
+    return job;
+  };
+
+  const generateQuotationPngBlob = async (): Promise<Blob> => {
+    if (cachedPngBlobRef.current) return cachedPngBlobRef.current;
+    const assets = await buildAssetsOnce();
+    if (assets?.png) return assets.png;
+    const canvas = await captureQuotationCanvas();
+    const png = await buildPngFromCanvas(canvas);
+    cachedPngBlobRef.current = png;
+    return png;
+  };
+
+  // Pre-build both 300-DPI PDF & PNG immediately when modal mounts so Download File and Send on WhatsApp respond in 0ms
+  useEffect(() => {
+    cachedPngBlobRef.current = null;
+    cachedPdfBlobRef.current = null;
+    prebuildPromiseRef.current = null;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      if (!cancelled) {
+        buildAssetsOnce();
+      }
+    }, 80);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
@@ -215,10 +239,20 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
 
   const handleDownloadQuotationFile = async () => {
     if (busyAction) return;
+    const fileName = `${getFileBaseName()}.pdf`;
+
+    // Instant 0ms path when pre-built PDF is ready in memory
+    if (cachedPdfBlobRef.current) {
+      triggerBlobDownload(cachedPdfBlobRef.current, fileName);
+      showNotice(`PDF Downloaded: "${fileName}" (Single-Page A4 with Logo & Seal).`);
+      return;
+    }
+
     setBusyAction('download');
     try {
-      const fileName = `${getFileBaseName()}.pdf`;
-      const blob = await generateSinglePagePdfBlob();
+      const assets = await buildAssetsOnce();
+      const blob = assets?.pdf || buildPdfFromCanvas(await captureQuotationCanvas());
+      cachedPdfBlobRef.current = blob;
       triggerBlobDownload(blob, fileName);
       showNotice(`PDF Downloaded: "${fileName}" (Single-Page A4 with Logo & Seal).`);
     } catch (err) {
