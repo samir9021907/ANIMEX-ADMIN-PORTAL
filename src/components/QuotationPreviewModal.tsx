@@ -27,10 +27,11 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
 }) => {
   const [actionNotice, setActionNotice] = useState<string>('');
   const [busyAction, setBusyAction] = useState<'download' | 'whatsapp' | null>(null);
+  const [pendingWaUrl, setPendingWaUrl] = useState<string>('');
 
   const showNotice = (msg: string) => {
     setActionNotice(msg);
-    setTimeout(() => setActionNotice(''), 6000);
+    setTimeout(() => setActionNotice(''), 7000);
   };
 
   const displayPhone = (companyInfo?.phone || COMPANY_DETAILS.phone || '8999323908').replace(/^\+?91\s*/, '');
@@ -68,14 +69,14 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
     window.print();
   };
 
-  const getPdfFileName = () => {
+  const getFileBaseName = () => {
     const safeParty = (quotation.party?.firmName || 'Customer')
       .replace(/[^a-zA-Z0-9]+/g, '-')
       .replace(/^-|-$/g, '');
-    return `ANIMEX-Quotation-${quotation.quotationNo}-${safeParty || 'Customer'}.pdf`;
+    return `ANIMEX-Quotation-${quotation.quotationNo}-${safeParty || 'Customer'}`;
   };
 
-  const generateSinglePagePdfBlob = async (): Promise<Blob> => {
+  const captureQuotationCanvas = async (): Promise<HTMLCanvasElement> => {
     const sourceEl = document.getElementById('printable-portal-quotation');
     if (!sourceEl) {
       throw new Error('Quotation preview element not found');
@@ -95,7 +96,7 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
     );
 
     const captureWidth = Math.max(sourceEl.scrollWidth, 820);
-    const canvas = await html2canvas(sourceEl, {
+    return html2canvas(sourceEl, {
       scale: 2,
       backgroundColor: '#ffffff',
       useCORS: true,
@@ -120,7 +121,10 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
         }
       },
     });
+  };
 
+  const generateSinglePagePdfBlob = async (): Promise<Blob> => {
+    const canvas = await captureQuotationCanvas();
     const imgData = canvas.toDataURL('image/png', 1.0);
     const pdf = new jsPDF({
       orientation: 'portrait',
@@ -147,6 +151,17 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
     return pdf.output('blob');
   };
 
+  const generateQuotationPngBlob = async (): Promise<Blob> => {
+    const canvas = await captureQuotationCanvas();
+    return await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error('Failed to render Quotation image'))),
+        'image/png',
+        1.0
+      );
+    });
+  };
+
   const triggerBlobDownload = (blob: Blob, fileName: string) => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -162,7 +177,7 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
     if (busyAction) return;
     setBusyAction('download');
     try {
-      const fileName = getPdfFileName();
+      const fileName = `${getFileBaseName()}.pdf`;
       const blob = await generateSinglePagePdfBlob();
       triggerBlobDownload(blob, fileName);
       showNotice(`PDF Downloaded: "${fileName}" (Single-Page A4 with Logo & Seal).`);
@@ -174,94 +189,69 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
     }
   };
 
-  const buildWhatsAppQuoteUrl = () => {
+  const buildWhatsAppChatUrl = () => {
     const digits = (quotation.party?.phone || '').replace(/[^0-9]/g, '');
     const waPhone = digits.length === 10 ? `91${digits}` : digits;
-
-    const itemLines = quotation.items
-      .map((it, idx) => {
-        const rateStr = it.isFree
-          ? 'FREE / Scheme'
-          : `Rs.${it.pricePerUnit.toFixed(2)} = *Rs.${it.amount.toFixed(2)}*`;
-        return `${idx + 1}. *${it.itemName}* (${it.packSize || it.unit}) - Qty: ${it.quantity} ${it.unit} @ ${rateStr}`;
-      })
-      .join('\n');
-
-    const msg =
-      `*OFFICIAL QUOTATION*\n` +
-      `*${COMPANY_DETAILS.name}*\n` +
-      `CIN: ${COMPANY_DETAILS.cin} | GSTIN: ${displayGstin || 'Unregistered / GST Nil'}\n` +
-      `Ph: +91 ${displayPhone}\n\n` +
-      `*Quotation No:* ${quotation.quotationNo}\n` +
-      `*Date:* ${quotation.date} | *Valid Until:* ${quotation.validUntil}\n` +
-      (quotation.referenceNo ? `*Ref No:* ${quotation.referenceNo}\n` : '') +
-      `*To:* ${quotation.party?.firmName || 'Valued Partner'}\n\n` +
-      `*Product Rate Schedule:*\n${itemLines}\n\n` +
-      (quotation.discount > 0 ? `*${discountLabel}:* - Rs.${quotation.discount.toFixed(2)}\n` : '') +
-      `*GST / Tax:* ${gstTotal > 0 ? `+ Rs.${gstTotal.toFixed(2)}` : 'GST Not Applicable / GST Nil'}\n` +
-      (freightCharges > 0 ? `*Freight / Packing:* + Rs.${freightCharges.toFixed(2)}\n` : '') +
-      `*Grand Quoted Total: Rs.${quotation.totalAmount.toFixed(2)}*\n` +
-      `_(${quotation.amountInWords})_\n\n` +
-      `*Payment Terms:* ${quotation.paymentTerms || '100% Advance via NEFT / RTGS / UPI'}\n` +
-      `*Delivery Schedule:* ${quotation.deliveryTime}\n` +
-      `*Transport:* ${quotation.transportTerms}\n` +
-      `*Authorized Signatory:* ${signatoryName} (${signatoryDesignation})\n\n` +
-      `Please find our official Quotation PDF attached. Looking forward to your purchase order!`;
-
+    const caption = `Official Quotation ${quotation.quotationNo} - ${COMPANY_DETAILS.name}`;
     const base = waPhone ? `https://wa.me/${waPhone}` : `https://wa.me/91${displayPhone}`;
-    return `${base}?text=${encodeURIComponent(msg)}`;
+    return `${base}?text=${encodeURIComponent(caption)}`;
   };
 
   const handleSendOnWhatsApp = async () => {
     if (busyAction) return;
     setBusyAction('whatsapp');
-    const waUrl = buildWhatsAppQuoteUrl();
+    const waUrl = buildWhatsAppChatUrl();
     const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-    // Open window synchronously before async PDF capture on desktop to prevent popup blocking
-    const waWin = !isMobile ? window.open('', '_blank') : null;
-    if (waWin) waWin.opener = null;
+    const imageFileName = `${getFileBaseName()}.png`;
 
     try {
-      const fileName = getPdfFileName();
-      const blob = await generateSinglePagePdfBlob();
-      const pdfFile = new File([blob], fileName, { type: 'application/pdf' });
-
-      if (
-        isMobile &&
-        typeof navigator.share === 'function' &&
-        typeof navigator.canShare === 'function' &&
-        navigator.canShare({ files: [pdfFile] })
-      ) {
-        try {
-          await navigator.share({
-            files: [pdfFile],
-            title: `ANIMEX Quotation ${quotation.quotationNo}`,
-            text: `Official Quotation ${quotation.quotationNo} - ${COMPANY_DETAILS.name}`,
-          });
-          showNotice(`Shared "${fileName}" cleanly!`);
-          return;
-        } catch (shareErr: any) {
-          if (shareErr?.name === 'AbortError') return;
+      if (isMobile && typeof navigator.share === 'function') {
+        const pngBlob = await generateQuotationPngBlob();
+        const pngFile = new File([pngBlob], imageFileName, { type: 'image/png' });
+        if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [pngFile] })) {
+          try {
+            await navigator.share({
+              files: [pngFile],
+              title: `ANIMEX Quotation ${quotation.quotationNo}`,
+              text: `Official Quotation ${quotation.quotationNo} - ${COMPANY_DETAILS.name}`,
+            });
+            showNotice(`Quotation Photo shared cleanly!`);
+            return;
+          } catch (shareErr: any) {
+            if (shareErr?.name === 'AbortError') return;
+          }
         }
       }
 
-      triggerBlobDownload(blob, fileName);
-      if (waWin && !waWin.closed) {
-        waWin.location.href = waUrl;
-      } else {
-        window.open(waUrl, '_blank', 'noopener,noreferrer');
+      // Desktop: Copy exact PNG photo to clipboard (Promise<Blob> keeps focus/gesture active) — NO download!
+      let copiedImage = false;
+      if (typeof navigator.clipboard?.write === 'function' && typeof ClipboardItem !== 'undefined') {
+        try {
+          const item = new ClipboardItem({ 'image/png': generateQuotationPngBlob() });
+          await navigator.clipboard.write([item]);
+          copiedImage = true;
+        } catch (clipErr) {
+          console.warn('Clipboard PNG copy fallback:', clipErr);
+        }
       }
+
+      if (!copiedImage) {
+        const pngBlob = await generateQuotationPngBlob();
+        triggerBlobDownload(pngBlob, imageFileName);
+      }
+
+      const opened = window.open(waUrl, '_blank', 'noopener,noreferrer');
+      setPendingWaUrl(opened ? '' : waUrl);
       showNotice(
-        `PDF "${fileName}" downloaded & WhatsApp opened! Attach the downloaded PDF in WhatsApp chat (+ / Document) and send.`
+        copiedImage
+          ? `Quotation Photo copied! WhatsApp chat madhe Ctrl + V (Paste) karun Send kara.`
+          : `Quotation Photo "${imageFileName}" saved! WhatsApp chat madhe Photo attach karun Send kara.`
       );
     } catch (err) {
-      console.error('WhatsApp PDF share error:', err);
-      if (waWin && !waWin.closed) {
-        waWin.location.href = waUrl;
-      } else {
-        window.open(waUrl, '_blank', 'noopener,noreferrer');
-      }
-      showNotice('WhatsApp opened. Use "Download File" to attach the PDF manually.');
+      console.error('WhatsApp image share error:', err);
+      const opened = window.open(waUrl, '_blank', 'noopener,noreferrer');
+      setPendingWaUrl(opened ? '' : waUrl);
+      showNotice('WhatsApp opened. Please attach the Quotation image manually.');
     } finally {
       setBusyAction(null);
     }
@@ -299,7 +289,7 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
               className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow-sm transition-all"
             >
               <MessageSquare className="w-4 h-4" />
-              <span>{busyAction === 'whatsapp' ? 'Preparing PDF...' : 'Send on WhatsApp'}</span>
+              <span>{busyAction === 'whatsapp' ? 'Copying Photo...' : 'Send on WhatsApp'}</span>
             </button>
 
             <button
@@ -332,9 +322,19 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
         </div>
 
         {actionNotice ? (
-          <p className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5 no-print">
-            {actionNotice}
-          </p>
+          <div className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5 flex items-center justify-between gap-2 flex-wrap no-print">
+            <span>{actionNotice}</span>
+            {pendingWaUrl && (
+              <a
+                href={pendingWaUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition-colors shrink-0"
+              >
+                Open WhatsApp Chat
+              </a>
+            )}
+          </div>
         ) : (
           <p className="text-[11px] text-slate-600 bg-white border border-slate-200 rounded-xl px-3 py-1.5 no-print">
             Designed to fit cleanly on <strong className="text-slate-900">1 A4 Page</strong>. Click{' '}
