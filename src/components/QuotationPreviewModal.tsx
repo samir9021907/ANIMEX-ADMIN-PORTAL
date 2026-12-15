@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
 import { Quotation } from '../types';
@@ -28,6 +28,8 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
   const [actionNotice, setActionNotice] = useState<string>('');
   const [busyAction, setBusyAction] = useState<'download' | 'whatsapp' | null>(null);
   const [pendingWaUrl, setPendingWaUrl] = useState<string>('');
+  const cachedPngBlobRef = useRef<Blob | null>(null);
+  const copiedOnPointerDownRef = useRef<boolean>(false);
 
   const showNotice = (msg: string) => {
     setActionNotice(msg);
@@ -152,15 +154,44 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
   };
 
   const generateQuotationPngBlob = async (): Promise<Blob> => {
+    if (cachedPngBlobRef.current) {
+      return cachedPngBlobRef.current;
+    }
     const canvas = await captureQuotationCanvas();
-    return await new Promise<Blob>((resolve, reject) => {
+    const blob = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob(
-        (blob) => (blob ? resolve(blob) : reject(new Error('Failed to render Quotation image'))),
+        (b) => (b ? resolve(b) : reject(new Error('Failed to render Quotation image'))),
         'image/png',
         1.0
       );
     });
+    cachedPngBlobRef.current = blob;
+    return blob;
   };
+
+  // Pre-render the Quotation PNG photo as soon as modal opens so Send on WhatsApp fires synchronously without popup blocking
+  useEffect(() => {
+    cachedPngBlobRef.current = null;
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      try {
+        const canvas = await captureQuotationCanvas();
+        if (cancelled) return;
+        const blob = await new Promise<Blob | null>((resolve) =>
+          canvas.toBlob((b) => resolve(b), 'image/png', 1.0)
+        );
+        if (!cancelled && blob) {
+          cachedPngBlobRef.current = blob;
+        }
+      } catch {
+        // Fallback will render on demand if pre-capture failed
+      }
+    }, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [quotation]);
 
   const triggerBlobDownload = (blob: Blob, fileName: string) => {
     const url = URL.createObjectURL(blob);
@@ -192,20 +223,39 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
   const buildWhatsAppChatUrl = () => {
     const digits = (quotation.party?.phone || '').replace(/[^0-9]/g, '');
     const waPhone = digits.length === 10 ? `91${digits}` : digits;
-    const caption = `Official Quotation ${quotation.quotationNo} - ${COMPANY_DETAILS.name}`;
-    const base = waPhone ? `https://wa.me/${waPhone}` : `https://wa.me/91${displayPhone}`;
-    return `${base}?text=${encodeURIComponent(caption)}`;
+    return waPhone ? `https://wa.me/${waPhone}` : `https://wa.me/91${displayPhone}`;
+  };
+
+  const handlePrepareClipboardOnPointerDown = () => {
+    copiedOnPointerDownRef.current = false;
+    if (
+      cachedPngBlobRef.current &&
+      typeof navigator.clipboard?.write === 'function' &&
+      typeof ClipboardItem !== 'undefined'
+    ) {
+      try {
+        const item = new ClipboardItem({ 'image/png': cachedPngBlobRef.current });
+        navigator.clipboard
+          .write([item])
+          .then(() => {
+            copiedOnPointerDownRef.current = true;
+          })
+          .catch(() => {});
+      } catch {
+        // Will retry in click handler
+      }
+    }
   };
 
   const handleSendOnWhatsApp = async () => {
     if (busyAction) return;
-    setBusyAction('whatsapp');
     const waUrl = buildWhatsAppChatUrl();
     const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     const imageFileName = `${getFileBaseName()}.png`;
 
-    try {
-      if (isMobile && typeof navigator.share === 'function') {
+    if (isMobile && typeof navigator.share === 'function') {
+      setBusyAction('whatsapp');
+      try {
         const pngBlob = await generateQuotationPngBlob();
         const pngFile = new File([pngBlob], imageFileName, { type: 'image/png' });
         if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [pngFile] })) {
@@ -213,7 +263,6 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
             await navigator.share({
               files: [pngFile],
               title: `ANIMEX Quotation ${quotation.quotationNo}`,
-              text: `Official Quotation ${quotation.quotationNo} - ${COMPANY_DETAILS.name}`,
             });
             showNotice(`Quotation Photo shared cleanly!`);
             return;
@@ -221,37 +270,64 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
             if (shareErr?.name === 'AbortError') return;
           }
         }
+      } catch {
+        // Fall through to opening WhatsApp
+      } finally {
+        setBusyAction(null);
+      }
+    }
+
+    // Desktop fast path: if cached PNG is ready, copy synchronously & open WhatsApp synchronously (NO popup block, NO download!)
+    if (cachedPngBlobRef.current) {
+      let clipboardAttempted = copiedOnPointerDownRef.current;
+      if (
+        !clipboardAttempted &&
+        typeof navigator.clipboard?.write === 'function' &&
+        typeof ClipboardItem !== 'undefined'
+      ) {
+        try {
+          const item = new ClipboardItem({ 'image/png': cachedPngBlobRef.current });
+          navigator.clipboard.write([item]).catch(() => {});
+          clipboardAttempted = true;
+        } catch {
+          clipboardAttempted = false;
+        }
       }
 
-      // Desktop: Copy exact PNG photo to clipboard (Promise<Blob> keeps focus/gesture active) — NO download!
+      const opened = window.open(waUrl, '_blank', 'noopener,noreferrer');
+      setPendingWaUrl(opened ? '' : waUrl);
+      showNotice(
+        clipboardAttempted
+          ? 'Quotation Photo copied! WhatsApp chat madhe Ctrl + V (Paste) karun Send kara.'
+          : 'WhatsApp opened! Please attach the Quotation image.'
+      );
+      return;
+    }
+
+    // Fallback if user clicked immediately before pre-capture completed
+    setBusyAction('whatsapp');
+    try {
       let copiedImage = false;
       if (typeof navigator.clipboard?.write === 'function' && typeof ClipboardItem !== 'undefined') {
         try {
           const item = new ClipboardItem({ 'image/png': generateQuotationPngBlob() });
           await navigator.clipboard.write([item]);
           copiedImage = true;
-        } catch (clipErr) {
-          console.warn('Clipboard PNG copy fallback:', clipErr);
+        } catch {
+          copiedImage = false;
         }
       }
-
       if (!copiedImage) {
         const pngBlob = await generateQuotationPngBlob();
         triggerBlobDownload(pngBlob, imageFileName);
       }
-
       const opened = window.open(waUrl, '_blank', 'noopener,noreferrer');
       setPendingWaUrl(opened ? '' : waUrl);
       showNotice(
         copiedImage
-          ? `Quotation Photo copied! WhatsApp chat madhe Ctrl + V (Paste) karun Send kara.`
-          : `Quotation Photo "${imageFileName}" saved! WhatsApp chat madhe Photo attach karun Send kara.`
+          ? 'Quotation Photo copied! WhatsApp chat madhe Ctrl + V (Paste) karun Send kara.'
+          : `Quotation Photo "${imageFileName}" saved! WhatsApp chat madhe attach karun Send kara.`
       );
-    } catch (err) {
-      console.error('WhatsApp image share error:', err);
-      const opened = window.open(waUrl, '_blank', 'noopener,noreferrer');
-      setPendingWaUrl(opened ? '' : waUrl);
-      showNotice('WhatsApp opened. Please attach the Quotation image manually.');
     } finally {
       setBusyAction(null);
     }
@@ -285,6 +361,7 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
             <button
               type="button"
               disabled={busyAction !== null}
+              onPointerDown={handlePrepareClipboardOnPointerDown}
               onClick={handleSendOnWhatsApp}
               className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow-sm transition-all"
             >
