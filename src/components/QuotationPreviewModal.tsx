@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { jsPDF } from 'jspdf';
+import html2canvas from 'html2canvas';
 import { Quotation } from '../types';
 import { COMPANY_DETAILS } from '../data/seedData';
 import { Printer, X, CheckCircle2, MessageSquare, Download } from 'lucide-react';
@@ -17,14 +19,6 @@ interface QuotationPreviewModalProps {
   onClose: () => void;
 }
 
-const escapeHtml = (val: string) =>
-  String(val || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-
 /** Official Single-Page Pure-White Corporate Price Quotation PDF Modal. */
 export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
   quotation,
@@ -32,10 +26,11 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
   onClose,
 }) => {
   const [actionNotice, setActionNotice] = useState<string>('');
+  const [busyAction, setBusyAction] = useState<'download' | 'whatsapp' | null>(null);
 
   const showNotice = (msg: string) => {
     setActionNotice(msg);
-    setTimeout(() => setActionNotice(''), 4000);
+    setTimeout(() => setActionNotice(''), 6000);
   };
 
   const displayPhone = (companyInfo?.phone || COMPANY_DETAILS.phone || '8999323908').replace(/^\+?91\s*/, '');
@@ -73,188 +68,86 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
     window.print();
   };
 
-  const handleDownloadQuotationFile = () => {
-    const partyBlock = [
-      quotation.party?.firmName ? `<strong>${escapeHtml(quotation.party.firmName)}</strong>` : '',
-      quotation.party?.contactName && quotation.party.contactName !== quotation.party.firmName
-        ? `Attn: ${escapeHtml(quotation.party.contactName)}`
-        : '',
-      [quotation.party?.address, quotation.party?.district, quotation.party?.state].filter(Boolean).length > 0
-        ? `Address: ${escapeHtml(
-            [quotation.party?.address, quotation.party?.district, quotation.party?.state].filter(Boolean).join(', ')
-          )}`
-        : '',
-      partyPhone ? `Mobile / WhatsApp: +91 ${escapeHtml(partyPhone)}` : '',
-      quotation.party?.email ? `Email: ${escapeHtml(quotation.party.email)}` : '',
-      quotation.party?.gstin ? `Party GSTIN / DL No: ${escapeHtml(quotation.party.gstin)}` : '',
-    ]
-      .filter(Boolean)
-      .map((line) => `<div>${line}</div>`)
-      .join('');
-
-    const itemRows = quotation.items
-      .map(
-        (item, idx) => `
-      <tr>
-        <td style="text-align:center;">${idx + 1}</td>
-        <td>
-          <strong>${escapeHtml(item.itemName)}</strong>${item.isFree ? ' <span class="badge-free">FREE / SCHEME</span>' : ''}
-          <div style="font-size:9.5px;color:#475569;">Pack: ${escapeHtml(item.packSize || '-')}${item.sku ? ` | SKU: ${escapeHtml(item.sku)}` : ''}</div>
-        </td>
-        <td style="text-align:center;">${escapeHtml(item.hsn || '2309')}</td>
-        <td style="text-align:right;">${item.mrp && Number(item.mrp) > 0 ? Number(item.mrp).toFixed(2) : '-'}</td>
-        <td style="text-align:center;"><strong>${item.quantity} ${escapeHtml(item.unit)}</strong></td>
-        <td style="text-align:right;">${item.isFree ? '0.00' : Number(item.pricePerUnit || 0).toFixed(2)}</td>
-        ${hasItemDiscount ? `<td style="text-align:right;">${item.isFree || !item.discountPercent ? '-' : `${item.discountPercent}%`}</td>` : ''}
-        ${hasItemGst ? `<td style="text-align:right;">${item.isFree ? '-' : `${Number(item.gstPercent) || 0}%`}</td>` : ''}
-        <td style="text-align:right;"><strong>${item.isFree ? '0.00' : Number(item.amount || 0).toFixed(2)}</strong></td>
-      </tr>`
-      )
-      .join('');
-
-    const html = `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8" />
-  <title>ANIMEX Quotation ${escapeHtml(quotation.quotationNo)}</title>
-  <style>
-    @page { size: A4 portrait; margin: 5mm; }
-    body { font-family: 'Segoe UI', Arial, sans-serif; background: #ffffff; color: #0f172a; margin: 0; padding: 18px; font-size: 11px; }
-    .toolbar { max-width: 820px; margin: 0 auto 10px auto; display: flex; justify-content: flex-end; gap: 8px; }
-    .btn { background: #0f172a; color: #fff; border: none; padding: 7px 14px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 11px; }
-    .sheet { max-width: 820px; margin: 0 auto; border: 1px solid #cbd5e1; padding: 18px 22px; background: #ffffff; }
-    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 10px; gap: 12px; }
-    .q-title { border: 2px solid #0f172a; padding: 3px 12px; font-weight: 900; font-size: 12px; letter-spacing: 2px; display: inline-block; }
-    .grid2 { display: grid; grid-template-columns: 7fr 5fr; gap: 10px; margin-bottom: 10px; }
-    .box { border: 1px solid #cbd5e1; border-radius: 5px; padding: 8px 10px; background: #ffffff; line-height: 1.4; font-size: 10.5px; }
-    .box-head { font-size: 9.5px; font-weight: 800; text-transform: uppercase; color: #64748b; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px; margin-bottom: 5px; }
-    table { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 10.5px; }
-    th, td { border: 1px solid #cbd5e1; padding: 5px 7px; background: #ffffff; }
-    th { border-bottom: 2px solid #0f172a; font-weight: 900; text-transform: uppercase; font-size: 9.5px; }
-    .badge-free { border: 1px solid #10b981; color: #047857; font-size: 8.5px; padding: 1px 4px; border-radius: 3px; font-weight: 800; }
-    .totals-row { display: flex; justify-content: space-between; padding: 4px 9px; border-bottom: 1px solid #e2e8f0; }
-    .grand { border-top: 2px solid #0f172a; border-bottom: none; font-weight: 900; font-size: 12px; padding: 6px 9px; }
-    .sign-grid { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 14px; padding-top: 10px; border-top: 1px solid #cbd5e1; }
-    .seal { display: inline-flex; align-items: center; justify-content: center; border: 2px dashed #0f172a; border-radius: 9999px; width: 64px; height: 64px; font-size: 7px; font-weight: 900; text-align: center; line-height: 1.15; text-transform: uppercase; color: #0f172a; margin-bottom: 4px; }
-    @media print { .no-print { display: none !important; } body { padding: 0; } .sheet { border: 1px solid #cbd5e1; } }
-  </style>
-</head>
-<body>
-  <div class="toolbar no-print">
-    <button class="btn" onclick="window.print()">Print / Save as PDF</button>
-  </div>
-  <div class="sheet">
-    <div class="header">
-      <div>
-        <div style="font-size:16px;font-weight:900;">${escapeHtml(COMPANY_DETAILS.name)}</div>
-        <div style="font-size:10px;font-weight:700;color:#334155;">${escapeHtml(COMPANY_DETAILS.tagline)} &bull; ISO 9001:2015 &amp; GMP Certified</div>
-        <div style="font-size:9.5px;color:#475569;margin-top:2px;">Regd. Office: ${escapeHtml(displayAddress)}</div>
-        <div style="font-size:9.5px;">Helpline: +91 ${escapeHtml(displayPhone)} | Email: ${escapeHtml(displayEmail)}</div>
-      </div>
-      <div style="text-align:right;">
-        <div class="q-title">QUOTATION</div>
-        <div style="font-size:9px;color:#64748b;margin-top:2px;">COMMERCIAL PRICE OFFER</div>
-        <div style="font-size:9.5px;margin-top:3px;">CIN: <strong>${escapeHtml(COMPANY_DETAILS.cin)}</strong></div>
-        <div style="font-size:9.5px;">GSTIN: <strong>${escapeHtml(displayGstin || 'Unregistered / GST Nil')}</strong></div>
-      </div>
-    </div>
-
-    <div class="grid2">
-      <div class="box">
-        <div class="box-head">Quotation To (Customer / Medical Store / Dealer)</div>
-        ${partyBlock}
-      </div>
-      <div class="box">
-        <div class="box-head">Quotation Reference Details</div>
-        <div><strong>Quotation No:</strong> ${escapeHtml(quotation.quotationNo)}</div>
-        <div><strong>Date:</strong> ${escapeHtml(quotation.date)} | <strong>Valid Until:</strong> ${escapeHtml(quotation.validUntil)}</div>
-        ${quotation.referenceNo ? `<div><strong>Inquiry / Ref:</strong> ${escapeHtml(quotation.referenceNo)}</div>` : ''}
-        <div><strong>Prepared By:</strong> ${escapeHtml(quotation.preparedBy || 'Sales Desk')}</div>
-        <div><strong>Dispatch From:</strong> ${escapeHtml(quotation.dispatchFrom || 'Kopargaon, MH')}</div>
-      </div>
-    </div>
-
-    <div class="box" style="margin-bottom:10px;padding:6px 10px;">
-      <strong>Subject:</strong> ${escapeHtml(quotation.subject || 'Commercial Price Quotation for ANIMEX Veterinary Healthcare Formulations')}
-    </div>
-
-    <table>
-      <thead>
-        <tr>
-          <th style="text-align:center;">Sr.</th>
-          <th>Product Description &amp; Pack</th>
-          <th style="text-align:center;">HSN</th>
-          <th style="text-align:right;">MRP (₹)</th>
-          <th style="text-align:center;">Qty / Unit</th>
-          <th style="text-align:right;">Rate (₹)</th>
-          ${hasItemDiscount ? '<th style="text-align:right;">Disc%</th>' : ''}
-          ${hasItemGst ? '<th style="text-align:right;">GST%</th>' : ''}
-          <th style="text-align:right;">Amount (₹)</th>
-        </tr>
-      </thead>
-      <tbody>${itemRows}</tbody>
-    </table>
-
-    <div class="grid2">
-      <div class="box">
-        <div class="box-head">Total Quoted Amount in Words</div>
-        <div><strong>INR ${escapeHtml(quotation.amountInWords)}</strong></div>
-        ${quotation.notes ? `<div style="margin-top:5px;"><strong>Remarks:</strong> ${escapeHtml(quotation.notes)}</div>` : ''}
-      </div>
-      <div class="box" style="padding:0;">
-        <div class="totals-row"><span>Sub Total</span><strong>₹ ${Number(quotation.subTotal || 0).toFixed(2)}</strong></div>
-        ${quotation.discount > 0 ? `<div class="totals-row"><span>${escapeHtml(discountLabel)}</span><strong>- ₹ ${Number(quotation.discount).toFixed(2)}</strong></div>` : ''}
-        <div class="totals-row"><span>GST / Tax</span><strong>${gstTotal > 0 ? `+ ₹ ${gstTotal.toFixed(2)}` : 'GST Not Applicable / GST Nil'}</strong></div>
-        ${freightCharges > 0 ? `<div class="totals-row"><span>Freight &amp; Packing</span><strong>+ ₹ ${freightCharges.toFixed(2)}</strong></div>` : ''}
-        <div class="totals-row grand"><span>Grand Quoted Total</span><span>₹ ${Number(quotation.totalAmount || 0).toFixed(2)}</span></div>
-      </div>
-    </div>
-
-    <div class="grid2">
-      <div class="box">
-        <div class="box-head">Commercial Terms &amp; Conditions</div>
-        <div><strong>Payment:</strong> ${escapeHtml(quotation.paymentTerms || '100% Advance via NEFT / RTGS / UPI')}</div>
-        <div><strong>Delivery:</strong> ${escapeHtml(quotation.deliveryTime)} | <strong>Transport:</strong> ${escapeHtml(quotation.transportTerms)}</div>
-        <div><strong>Supply Terms:</strong> ${escapeHtml(quotation.termsAndConditions)}</div>
-      </div>
-      <div class="box">
-        <div class="box-head">Bank Details for Payment</div>
-        <div><strong>A/C Name:</strong> ${escapeHtml(bank.accountName)}</div>
-        <div><strong>Bank:</strong> ${escapeHtml(bank.bankName)} | <strong>Branch:</strong> ${escapeHtml(bank.branch)}</div>
-        <div><strong>A/C No:</strong> ${escapeHtml(bank.accountNo)} | <strong>IFSC:</strong> ${escapeHtml(bank.ifsc)}</div>
-        <div><strong>UPI ID:</strong> ${escapeHtml(bank.upiId)}</div>
-      </div>
-    </div>
-
-    <div class="sign-grid">
-      <div>
-        <div style="font-size:9px;color:#64748b;margin-bottom:26px;">* Commercial Price Quotation (Not a GST Tax Invoice).</div>
-        <div style="width:180px;border-top:1px solid #64748b;padding-top:3px;font-size:10px;">
-          <strong>Customer Acceptance &amp; Seal</strong>
-        </div>
-      </div>
-      <div style="text-align:right;">
-        <div style="font-weight:800;font-size:10px;margin-bottom:4px;">For ${escapeHtml(COMPANY_DETAILS.name)}</div>
-        ${
-          quotation.signatoryImage
-            ? `<img src="${escapeHtml(quotation.signatoryImage)}" alt="Signature" style="max-height:42px;margin:2px 0 4px auto;display:block;" />`
-            : `<div class="seal" style="margin-left:auto;">ANIMEX<br/>PVT. LTD.<br/>KOPARGAON</div>`
-        }
-        <div style="width:200px;border-top:1px solid #0f172a;padding-top:3px;text-align:center;font-size:10px;margin-left:auto;">
-          <strong>${escapeHtml(signatoryName)}</strong><br/>
-          <span style="font-size:9px;color:#475569;">${escapeHtml(signatoryDesignation)}</span>
-        </div>
-      </div>
-    </div>
-  </div>
-</body>
-</html>`;
-
+  const getPdfFileName = () => {
     const safeParty = (quotation.party?.firmName || 'Customer')
       .replace(/[^a-zA-Z0-9]+/g, '-')
       .replace(/^-|-$/g, '');
-    const fileName = `ANIMEX-Quotation-${quotation.quotationNo}-${safeParty}.html`;
-    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    return `ANIMEX-Quotation-${quotation.quotationNo}-${safeParty || 'Customer'}.pdf`;
+  };
+
+  const generateSinglePagePdfBlob = async (): Promise<Blob> => {
+    const sourceEl = document.getElementById('printable-portal-quotation');
+    if (!sourceEl) {
+      throw new Error('Quotation preview element not found');
+    }
+
+    // Ensure logo & signature images have loaded before rasterizing
+    const imgs = Array.from(sourceEl.querySelectorAll('img'));
+    await Promise.all(
+      imgs.map((img) =>
+        img.complete
+          ? Promise.resolve()
+          : new Promise<void>((resolve) => {
+              img.addEventListener('load', () => resolve(), { once: true });
+              img.addEventListener('error', () => resolve(), { once: true });
+            })
+      )
+    );
+
+    const captureWidth = Math.max(sourceEl.scrollWidth, 820);
+    const canvas = await html2canvas(sourceEl, {
+      scale: 2,
+      backgroundColor: '#ffffff',
+      useCORS: true,
+      allowTaint: true,
+      logging: false,
+      width: captureWidth,
+      height: sourceEl.scrollHeight,
+      windowWidth: Math.max(captureWidth + 40, 900),
+      scrollX: 0,
+      scrollY: 0,
+      onclone: (clonedDoc) => {
+        const clonedTarget = clonedDoc.getElementById('printable-portal-quotation');
+        if (clonedTarget) {
+          clonedTarget.style.width = `${captureWidth}px`;
+          clonedTarget.style.maxWidth = `${captureWidth}px`;
+          clonedTarget.style.minWidth = `${captureWidth}px`;
+          clonedTarget.style.margin = '0';
+          clonedTarget.style.background = '#ffffff';
+          if (clonedTarget.parentElement) {
+            clonedTarget.parentElement.style.overflow = 'visible';
+          }
+        }
+      },
+    });
+
+    const imgData = canvas.toDataURL('image/png', 1.0);
+    const pdf = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: 'a4',
+      compress: true,
+    });
+
+    const pageWidth = pdf.internal.pageSize.getWidth();
+    const pageHeight = pdf.internal.pageSize.getHeight();
+    const margin = 6;
+    const maxW = pageWidth - margin * 2;
+    const maxH = pageHeight - margin * 2;
+
+    let renderW = maxW;
+    let renderH = (canvas.height * renderW) / canvas.width;
+    if (renderH > maxH) {
+      renderH = maxH;
+      renderW = (canvas.width * renderH) / canvas.height;
+    }
+
+    const xOffset = (pageWidth - renderW) / 2;
+    pdf.addImage(imgData, 'PNG', xOffset, margin, renderW, renderH, undefined, 'FAST');
+    return pdf.output('blob');
+  };
+
+  const triggerBlobDownload = (blob: Blob, fileName: string) => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -263,7 +156,22 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
     link.click();
     document.body.removeChild(link);
     setTimeout(() => URL.revokeObjectURL(url), 5000);
-    showNotice(`Downloaded "${fileName}" cleanly!`);
+  };
+
+  const handleDownloadQuotationFile = async () => {
+    if (busyAction) return;
+    setBusyAction('download');
+    try {
+      const fileName = getPdfFileName();
+      const blob = await generateSinglePagePdfBlob();
+      triggerBlobDownload(blob, fileName);
+      showNotice(`PDF Downloaded: "${fileName}" (Single-Page A4 with Logo & Seal).`);
+    } catch (err) {
+      console.error('PDF generation failed:', err);
+      showNotice('Direct PDF download failed. Please use "Download PDF / Print" button.');
+    } finally {
+      setBusyAction(null);
+    }
   };
 
   const buildWhatsAppQuoteUrl = () => {
@@ -298,10 +206,65 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
       `*Delivery Schedule:* ${quotation.deliveryTime}\n` +
       `*Transport:* ${quotation.transportTerms}\n` +
       `*Authorized Signatory:* ${signatoryName} (${signatoryDesignation})\n\n` +
-      `Please find our official Quotation attached. Looking forward to your purchase order!`;
+      `Please find our official Quotation PDF attached. Looking forward to your purchase order!`;
 
     const base = waPhone ? `https://wa.me/${waPhone}` : `https://wa.me/91${displayPhone}`;
     return `${base}?text=${encodeURIComponent(msg)}`;
+  };
+
+  const handleSendOnWhatsApp = async () => {
+    if (busyAction) return;
+    setBusyAction('whatsapp');
+    const waUrl = buildWhatsAppQuoteUrl();
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    // Open window synchronously before async PDF capture on desktop to prevent popup blocking
+    const waWin = !isMobile ? window.open('', '_blank') : null;
+    if (waWin) waWin.opener = null;
+
+    try {
+      const fileName = getPdfFileName();
+      const blob = await generateSinglePagePdfBlob();
+      const pdfFile = new File([blob], fileName, { type: 'application/pdf' });
+
+      if (
+        isMobile &&
+        typeof navigator.share === 'function' &&
+        typeof navigator.canShare === 'function' &&
+        navigator.canShare({ files: [pdfFile] })
+      ) {
+        try {
+          await navigator.share({
+            files: [pdfFile],
+            title: `ANIMEX Quotation ${quotation.quotationNo}`,
+            text: `Official Quotation ${quotation.quotationNo} - ${COMPANY_DETAILS.name}`,
+          });
+          showNotice(`Shared "${fileName}" cleanly!`);
+          return;
+        } catch (shareErr: any) {
+          if (shareErr?.name === 'AbortError') return;
+        }
+      }
+
+      triggerBlobDownload(blob, fileName);
+      if (waWin && !waWin.closed) {
+        waWin.location.href = waUrl;
+      } else {
+        window.open(waUrl, '_blank', 'noopener,noreferrer');
+      }
+      showNotice(
+        `PDF "${fileName}" downloaded & WhatsApp opened! Attach the downloaded PDF in WhatsApp chat (+ / Document) and send.`
+      );
+    } catch (err) {
+      console.error('WhatsApp PDF share error:', err);
+      if (waWin && !waWin.closed) {
+        waWin.location.href = waUrl;
+      } else {
+        window.open(waUrl, '_blank', 'noopener,noreferrer');
+      }
+      showNotice('WhatsApp opened. Use "Download File" to attach the PDF manually.');
+    } finally {
+      setBusyAction(null);
+    }
   };
 
   return (
@@ -329,23 +292,24 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2 flex-wrap justify-end">
-            <a
-              href={buildWhatsAppQuoteUrl()}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow-sm transition-all"
+            <button
+              type="button"
+              disabled={busyAction !== null}
+              onClick={handleSendOnWhatsApp}
+              className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow-sm transition-all"
             >
               <MessageSquare className="w-4 h-4" />
-              <span>Send on WhatsApp</span>
-            </a>
+              <span>{busyAction === 'whatsapp' ? 'Preparing PDF...' : 'Send on WhatsApp'}</span>
+            </button>
 
             <button
               type="button"
+              disabled={busyAction !== null}
               onClick={handleDownloadQuotationFile}
-              className="bg-sky-600 hover:bg-sky-700 text-white font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow-sm transition-all"
+              className="bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow-sm transition-all"
             >
               <Download className="w-4 h-4" />
-              <span>Download File</span>
+              <span>{busyAction === 'download' ? 'Generating PDF...' : 'Download File'}</span>
             </button>
 
             <button
@@ -374,8 +338,8 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
         ) : (
           <p className="text-[11px] text-slate-600 bg-white border border-slate-200 rounded-xl px-3 py-1.5 no-print">
             Designed to fit cleanly on <strong className="text-slate-900">1 A4 Page</strong>. Click{' '}
-            <strong className="text-slate-900">Download PDF / Print</strong> &rarr; <strong className="text-slate-900">Save as PDF</strong>, or{' '}
-            <strong className="text-slate-900">Download File</strong> / <strong className="text-emerald-700">Send on WhatsApp</strong>.
+            <strong className="text-sky-700">Download File</strong> for an instant <strong className="text-slate-900">.PDF</strong> (with Logo &amp; Seal),{' '}
+            <strong className="text-slate-900">Download PDF / Print</strong>, or <strong className="text-emerald-700">Send on WhatsApp</strong>.
           </p>
         )}
 
