@@ -116,18 +116,18 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
           clonedTarget.style.margin = '0';
           clonedTarget.style.padding = '22px 26px';
           clonedTarget.style.background = '#ffffff';
-          clonedTarget.style.fontFamily = "'Inter', 'Segoe UI', Arial, sans-serif";
+          clonedTarget.style.fontFamily = 'Arial, Helvetica, sans-serif';
           if (clonedTarget.parentElement) {
             clonedTarget.parentElement.style.overflow = 'visible';
             clonedTarget.parentElement.style.width = `${captureWidth}px`;
           }
-          // Fix html2canvas vertical baseline shift inside pill badges & boxed labels
+          // Counteract html2canvas downward text baseline offset inside pill badges & header stamp
           clonedTarget.querySelectorAll<HTMLElement>('[data-pdf-badge="true"]').forEach((badge) => {
             badge.style.display = 'inline-block';
             badge.style.verticalAlign = 'middle';
-            badge.style.lineHeight = '1.2';
+            badge.style.lineHeight = '1';
             badge.style.paddingTop = '2px';
-            badge.style.paddingBottom = '4px';
+            badge.style.paddingBottom = '8px';
           });
         }
       },
@@ -720,20 +720,32 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
                 <p className="text-[9px] font-black uppercase tracking-wider text-slate-900 border-b border-slate-200 pb-1.5 mb-1">
                   Commercial Terms &amp; Conditions
                 </p>
-                <ul className="space-y-0.5 list-disc list-inside leading-snug pt-0.5">
-                  <li>
-                    <strong className="text-slate-900">Payment:</strong>{' '}
-                    {quotation.paymentTerms || '100% Advance via NEFT / RTGS / UPI'}
+                <ul className="space-y-0.5 leading-snug pt-0.5 list-none pl-0">
+                  <li className="flex items-start gap-1.5">
+                    <span className="text-slate-900 font-bold leading-snug">&bull;</span>
+                    <span>
+                      <strong className="text-slate-900">Payment:</strong>{' '}
+                      {quotation.paymentTerms || '100% Advance via NEFT / RTGS / UPI'}
+                    </span>
                   </li>
-                  <li>
-                    <strong className="text-slate-900">Delivery:</strong> {quotation.deliveryTime} |{' '}
-                    <strong className="text-slate-900">Transport:</strong> {quotation.transportTerms}
+                  <li className="flex items-start gap-1.5">
+                    <span className="text-slate-900 font-bold leading-snug">&bull;</span>
+                    <span>
+                      <strong className="text-slate-900">Delivery:</strong> {quotation.deliveryTime} |{' '}
+                      <strong className="text-slate-900">Transport:</strong> {quotation.transportTerms}
+                    </span>
                   </li>
-                  <li>
-                    <strong className="text-slate-900">Supply Terms:</strong> {quotation.termsAndConditions}
+                  <li className="flex items-start gap-1.5">
+                    <span className="text-slate-900 font-bold leading-snug">&bull;</span>
+                    <span>
+                      <strong className="text-slate-900">Supply Terms:</strong> {quotation.termsAndConditions}
+                    </span>
                   </li>
-                  <li>
-                    <strong className="text-slate-900">Jurisdiction:</strong> Subject to Kopargaon / Ahmednagar Jurisdiction only.
+                  <li className="flex items-start gap-1.5">
+                    <span className="text-slate-900 font-bold leading-snug">&bull;</span>
+                    <span>
+                      <strong className="text-slate-900">Jurisdiction:</strong> Subject to Kopargaon / Ahmednagar Jurisdiction only.
+                    </span>
                   </li>
                 </ul>
               </div>
@@ -788,9 +800,9 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
                   <div className="my-1.5 flex items-center gap-3 justify-end">
                     <div
                       aria-label="Official Company Seal"
-                      className="w-[62px] h-[62px] rounded-full border-2 border-slate-900 flex items-center justify-center p-0.5 shrink-0 bg-white"
+                      className="w-[70px] h-[70px] rounded-full border-2 border-slate-900 flex items-center justify-center p-1 shrink-0 bg-white"
                     >
-                      <div className="w-full h-full rounded-full border border-dashed border-slate-700 flex flex-col items-center justify-center text-center leading-tight px-1">
+                      <div className="w-full h-full rounded-full border border-dashed border-slate-700 flex flex-col items-center justify-center text-center leading-tight px-1 pb-1">
                         <span className="text-[8px] font-black tracking-tight text-slate-950">ANIMEX</span>
                         <span className="text-[5.5px] font-extrabold text-slate-800 leading-[1.15]">
                           ANIMAL HEALTH
