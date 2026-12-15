@@ -27,7 +27,6 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
 }) => {
   const [actionNotice, setActionNotice] = useState<string>('');
   const [busyAction, setBusyAction] = useState<'download' | 'whatsapp' | null>(null);
-  const [pendingWaUrl, setPendingWaUrl] = useState<string>('');
   const cachedPngBlobRef = useRef<Blob | null>(null);
   const copiedOnPointerDownRef = useRef<boolean>(false);
 
@@ -247,6 +246,16 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
     }
   };
 
+  const openWhatsAppTab = (url: string) => {
+    const link = document.createElement('a');
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   const handleSendOnWhatsApp = async () => {
     if (busyAction) return;
     const waUrl = buildWhatsAppChatUrl();
@@ -277,7 +286,7 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
       }
     }
 
-    // Desktop fast path: if cached PNG is ready, copy synchronously & open WhatsApp synchronously (NO popup block, NO download!)
+    // Desktop fast path: copy cached PNG synchronously & open WhatsApp directly (NO extra button, NO download, NO text!)
     if (cachedPngBlobRef.current) {
       let clipboardAttempted = copiedOnPointerDownRef.current;
       if (
@@ -294,12 +303,11 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
         }
       }
 
-      const opened = window.open(waUrl, '_blank', 'noopener,noreferrer');
-      setPendingWaUrl(opened ? '' : waUrl);
+      openWhatsAppTab(waUrl);
       showNotice(
         clipboardAttempted
           ? 'Quotation Photo copied! WhatsApp chat madhe Ctrl + V (Paste) karun Send kara.'
-          : 'WhatsApp opened! Please attach the Quotation image.'
+          : 'WhatsApp opened! Please attach the Quotation photo.'
       );
       return;
     }
@@ -321,8 +329,7 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
         const pngBlob = await generateQuotationPngBlob();
         triggerBlobDownload(pngBlob, imageFileName);
       }
-      const opened = window.open(waUrl, '_blank', 'noopener,noreferrer');
-      setPendingWaUrl(opened ? '' : waUrl);
+      openWhatsAppTab(waUrl);
       showNotice(
         copiedImage
           ? 'Quotation Photo copied! WhatsApp chat madhe Ctrl + V (Paste) karun Send kara.'
@@ -399,19 +406,9 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
         </div>
 
         {actionNotice ? (
-          <div className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5 flex items-center justify-between gap-2 flex-wrap no-print">
-            <span>{actionNotice}</span>
-            {pendingWaUrl && (
-              <a
-                href={pendingWaUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition-colors shrink-0"
-              >
-                Open WhatsApp Chat
-              </a>
-            )}
-          </div>
+          <p className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5 no-print">
+            {actionNotice}
+          </p>
         ) : (
           <p className="text-[11px] text-slate-600 bg-white border border-slate-200 rounded-xl px-3 py-1.5 no-print">
             Designed to fit cleanly on <strong className="text-slate-900">1 A4 Page</strong>. Click{' '}
