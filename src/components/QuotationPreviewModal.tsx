@@ -96,16 +96,15 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
       )
     );
 
-    const captureWidth = Math.max(sourceEl.scrollWidth, 820);
+    const captureWidth = 840;
     return html2canvas(sourceEl, {
-      scale: 2,
+      scale: 4,
       backgroundColor: '#ffffff',
       useCORS: true,
       allowTaint: true,
       logging: false,
       width: captureWidth,
-      height: sourceEl.scrollHeight,
-      windowWidth: Math.max(captureWidth + 40, 900),
+      windowWidth: 1024,
       scrollX: 0,
       scrollY: 0,
       onclone: (clonedDoc) => {
@@ -115,10 +114,21 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
           clonedTarget.style.maxWidth = `${captureWidth}px`;
           clonedTarget.style.minWidth = `${captureWidth}px`;
           clonedTarget.style.margin = '0';
+          clonedTarget.style.padding = '22px 26px';
           clonedTarget.style.background = '#ffffff';
+          clonedTarget.style.fontFamily = "'Inter', 'Segoe UI', Arial, sans-serif";
           if (clonedTarget.parentElement) {
             clonedTarget.parentElement.style.overflow = 'visible';
+            clonedTarget.parentElement.style.width = `${captureWidth}px`;
           }
+          // Fix html2canvas vertical baseline shift inside pill badges & boxed labels
+          clonedTarget.querySelectorAll<HTMLElement>('[data-pdf-badge="true"]').forEach((badge) => {
+            badge.style.display = 'inline-block';
+            badge.style.verticalAlign = 'middle';
+            badge.style.lineHeight = '1.2';
+            badge.style.paddingTop = '2px';
+            badge.style.paddingBottom = '4px';
+          });
         }
       },
     });
@@ -148,7 +158,7 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
     }
 
     const xOffset = (pageWidth - renderW) / 2;
-    pdf.addImage(imgData, 'PNG', xOffset, margin, renderW, renderH, undefined, 'FAST');
+    pdf.addImage(imgData, 'PNG', xOffset, margin, renderW, renderH, undefined, 'SLOW');
     return pdf.output('blob');
   };
 
@@ -453,8 +463,11 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
                 </div>
               </div>
 
-              <div className="text-right shrink-0 space-y-0.5">
-                <div className="inline-block bg-white text-slate-950 border-2 border-slate-900 text-xs font-black uppercase tracking-widest px-3 py-0.5">
+              <div className="text-right shrink-0 space-y-1">
+                <div
+                  data-pdf-badge="true"
+                  className="inline-flex items-center justify-center bg-white text-slate-950 border-2 border-slate-900 text-xs font-black uppercase tracking-widest px-3.5 py-1.5 leading-none"
+                >
                   Quotation
                 </div>
                 <div className="text-[9px] font-bold uppercase tracking-wider text-slate-500">
@@ -475,8 +488,8 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
 
             {/* 2. Party Address & Quotation Reference Details (No internal status badge for customers) */}
             <div className="grid grid-cols-12 gap-2.5 bg-white">
-              <div className="col-span-7 bg-white border border-slate-300 rounded-md p-2.5 space-y-0.5">
-                <div className="text-[9px] font-black uppercase tracking-wider text-slate-500 border-b border-slate-200 pb-0.5">
+              <div className="col-span-7 bg-white border border-slate-300 rounded-md p-2.5 space-y-1">
+                <div className="text-[9px] font-black uppercase tracking-wider text-slate-500 border-b border-slate-200 pb-1.5 mb-1">
                   Quotation To (Customer / Medical Store / Dealer)
                 </div>
                 <p className="text-[13px] font-black text-slate-950 pt-0.5 leading-tight">
@@ -516,7 +529,7 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
               </div>
 
               <div className="col-span-5 bg-white border border-slate-300 rounded-md p-2.5 space-y-0.5 text-[10px]">
-                <div className="text-[9px] font-black uppercase tracking-wider text-slate-500 border-b border-slate-200 pb-0.5">
+                <div className="text-[9px] font-black uppercase tracking-wider text-slate-500 border-b border-slate-200 pb-1.5 mb-1">
                   Quotation Reference Details
                 </div>
                 <div className="flex items-center justify-between pt-0.5">
@@ -588,10 +601,13 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
                           {idx + 1}
                         </td>
                         <td className="py-1.5 px-2 border-r border-slate-200">
-                          <div className="font-extrabold text-slate-950 leading-snug">
-                            {item.itemName}
+                          <div className="flex flex-wrap items-center gap-2 font-extrabold text-slate-950 leading-normal">
+                            <span>{item.itemName}</span>
                             {item.isFree && (
-                              <span className="ml-1.5 text-[8px] bg-white text-emerald-700 font-black px-1.5 py-0.5 rounded border border-emerald-500 uppercase">
+                              <span
+                                data-pdf-badge="true"
+                                className="inline-flex items-center justify-center text-[8.5px] leading-none bg-emerald-50 text-emerald-700 font-black px-2 py-1 rounded border border-emerald-600 uppercase whitespace-nowrap"
+                              >
                                 Free / Scheme
                               </span>
                             )}
@@ -701,7 +717,7 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
             {/* 6. Commercial Terms & Official Bank Details (Compact) */}
             <div className="grid grid-cols-12 gap-2.5 bg-white">
               <div className="col-span-7 bg-white border border-slate-300 rounded-md p-2.5 space-y-0.5 text-[9.5px] text-slate-700">
-                <p className="text-[9px] font-black uppercase tracking-wider text-slate-900 border-b border-slate-200 pb-0.5">
+                <p className="text-[9px] font-black uppercase tracking-wider text-slate-900 border-b border-slate-200 pb-1.5 mb-1">
                   Commercial Terms &amp; Conditions
                 </p>
                 <ul className="space-y-0.5 list-disc list-inside leading-snug pt-0.5">
@@ -723,7 +739,7 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
               </div>
 
               <div className="col-span-5 bg-white border border-slate-300 rounded-md p-2.5 text-[9.5px] space-y-0.5 text-slate-700">
-                <p className="text-[9px] font-black uppercase tracking-wider text-slate-900 border-b border-slate-200 pb-0.5">
+                <p className="text-[9px] font-black uppercase tracking-wider text-slate-900 border-b border-slate-200 pb-1.5 mb-1">
                   Bank Details for Order Payment
                 </p>
                 <p className="pt-0.5">
@@ -758,7 +774,7 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
               </div>
 
               <div className="col-span-6 text-right flex flex-col items-end">
-                <p className="text-[9.5px] font-black uppercase text-slate-950">
+                <p className="text-[9.5px] font-black uppercase text-slate-950 mb-1.5">
                   For {COMPANY_DETAILS.name}
                 </p>
 
@@ -766,41 +782,35 @@ export const QuotationPreviewModal: React.FC<QuotationPreviewModalProps> = ({
                   <img
                     src={quotation.signatoryImage}
                     alt="Authorized Signature"
-                    className="max-h-11 object-contain my-1"
+                    className="max-h-12 object-contain my-1.5"
                   />
                 ) : (
-                  <div className="my-1 flex items-center gap-2.5 justify-end">
-                    <svg
-                      width="52"
-                      height="52"
-                      viewBox="0 0 100 100"
+                  <div className="my-1.5 flex items-center gap-3 justify-end">
+                    <div
                       aria-label="Official Company Seal"
-                      className="text-slate-900 shrink-0"
+                      className="w-[62px] h-[62px] rounded-full border-2 border-slate-900 flex items-center justify-center p-0.5 shrink-0 bg-white"
                     >
-                      <circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" strokeWidth="2.5" />
-                      <circle cx="50" cy="50" r="39" fill="none" stroke="currentColor" strokeWidth="1" strokeDasharray="3 2" />
-                      <text x="50" y="34" textAnchor="middle" fontSize="9.5" fontWeight="900" fill="currentColor">
-                        ANIMEX
-                      </text>
-                      <text x="50" y="48" textAnchor="middle" fontSize="7" fontWeight="800" fill="currentColor">
-                        ANIMAL HEALTH
-                      </text>
-                      <text x="50" y="59" textAnchor="middle" fontSize="7" fontWeight="800" fill="currentColor">
-                        CARE PVT. LTD.
-                      </text>
-                      <text x="50" y="73" textAnchor="middle" fontSize="6.5" fontWeight="800" fill="currentColor">
-                        AUTHORIZED SEAL
-                      </text>
-                    </svg>
-                    <span className="italic font-serif text-sm font-bold text-slate-800 pr-2">
+                      <div className="w-full h-full rounded-full border border-dashed border-slate-700 flex flex-col items-center justify-center text-center leading-tight px-1">
+                        <span className="text-[8px] font-black tracking-tight text-slate-950">ANIMEX</span>
+                        <span className="text-[5.5px] font-extrabold text-slate-800 leading-[1.15]">
+                          ANIMAL HEALTH
+                          <br />
+                          CARE PVT. LTD.
+                        </span>
+                        <span className="text-[5px] font-black uppercase text-slate-700 mt-0.5">
+                          AUTH. SEAL
+                        </span>
+                      </div>
+                    </div>
+                    <span className="text-[14px] font-bold italic text-slate-900 tracking-wide pr-2 leading-normal">
                       {signatoryName}
                     </span>
                   </div>
                 )}
 
-                <div className="w-52 border-t border-slate-900 pt-1 text-center">
-                  <p className="text-[10px] font-black text-slate-950">{signatoryName}</p>
-                  <p className="text-[8.5px] text-slate-600">{signatoryDesignation}</p>
+                <div className="w-56 border-t border-slate-900 pt-1.5 mt-1 text-center">
+                  <p className="text-[10.5px] font-black text-slate-950 leading-normal">{signatoryName}</p>
+                  <p className="text-[8.5px] text-slate-600 leading-normal">{signatoryDesignation}</p>
                 </div>
               </div>
             </div>
