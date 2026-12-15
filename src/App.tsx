@@ -415,39 +415,83 @@ export const App: React.FC = () => {
     coverImage: ''
   });
 
-  // Image Upload States & Handlers
+  // Image Upload States & Shared Auto-Compressor (~50-80 KB WebP/JPEG to protect DB quota)
   const [productImageMode, setProductImageMode] = useState<'upload' | 'preset' | 'url'>('upload');
   const [blogImageMode, setBlogImageMode] = useState<'upload' | 'preset' | 'url'>('upload');
 
-  const handleProductImageFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        showToast('Image file too large! Please choose an image under 5MB.', 'error');
+  const compressUploadImage = (file: File, maxStringBytes = 75 * 1024): Promise<{ dataUrl: string; kb: number }> =>
+    new Promise((resolve, reject) => {
+      if (file.size > 15 * 1024 * 1024) {
+        reject(new Error('Image file too large! Please choose an image under 15MB.'));
         return;
       }
       const reader = new FileReader();
-      reader.onloadend = () => {
-        setProductForm(prev => ({ ...prev, image: reader.result as string }));
-        showToast('Product photo uploaded and preview ready!');
+      reader.onerror = () => reject(new Error('Could not read image file.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Invalid or corrupted image file.'));
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve({ dataUrl: String(reader.result || ''), kb: Math.round(file.size / 1024) });
+            return;
+          }
+
+          const tryEncode = (maxDim: number, mime: string, quality: number) => {
+            const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            return canvas.toDataURL(mime, quality);
+          };
+
+          const supportsWebp = tryEncode(16, 'image/webp', 0.8).startsWith('data:image/webp');
+          const mime = supportsWebp ? 'image/webp' : 'image/jpeg';
+
+          let bestUrl = '';
+          const dims = [960, 760, 600];
+          const qualities = [0.8, 0.68, 0.56, 0.44];
+          for (const dim of dims) {
+            for (const q of qualities) {
+              const candidate = tryEncode(dim, mime, q);
+              bestUrl = candidate;
+              if (candidate.length <= maxStringBytes) {
+                resolve({ dataUrl: candidate, kb: Math.max(1, Math.round(candidate.length / 1024)) });
+                return;
+              }
+            }
+          }
+          resolve({ dataUrl: bestUrl, kb: Math.max(1, Math.round(bestUrl.length / 1024)) });
+        };
+        img.src = String(reader.result || '');
       };
       reader.readAsDataURL(file);
+    });
+
+  const handleProductImageFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const { dataUrl, kb } = await compressUploadImage(file);
+      setProductForm(prev => ({ ...prev, image: dataUrl }));
+      showToast(`Product photo compressed to ${kb} KB & ready!`);
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to compress product photo.', 'error');
     }
   };
 
-  const handleBlogImageFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleBlogImageFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        showToast('Image file too large! Please choose an image under 5MB.', 'error');
-        return;
-      }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setBlogForm(prev => ({ ...prev, coverImage: reader.result as string }));
-        showToast('Blog cover photo uploaded and preview ready!');
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    try {
+      const { dataUrl, kb } = await compressUploadImage(file);
+      setBlogForm(prev => ({ ...prev, coverImage: dataUrl }));
+      showToast(`Article cover photo compressed to ${kb} KB & ready!`);
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to compress article photo.', 'error');
     }
   };
 
@@ -455,33 +499,29 @@ export const App: React.FC = () => {
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
   const [dealerErrors, setDealerErrors] = useState<Record<string, string>>({});
+  const lastSyncRef = React.useRef<number>(0);
   const showToast = (message: string, type: 'success' | 'error' = 'success') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 3500);
   };
 
-  // Live DB Fetch on Load, Tab Switch, Focus & 15s Auto-Sync
+  // Live DB Fetch on Load + Throttled Focus Sync (avoid aggressive polling to save DB bandwidth)
   useEffect(() => {
     if (!isAuthenticated) return;
-    loadLiveData();
+    loadLiveData(true);
 
-    const onFocus = () => loadLiveData();
+    const onFocus = () => loadLiveData(false);
     window.addEventListener('focus', onFocus);
-    const intervalId = window.setInterval(loadLiveData, 15000);
 
     return () => {
       window.removeEventListener('focus', onFocus);
-      window.clearInterval(intervalId);
     };
   }, [isAuthenticated]);
 
-  useEffect(() => {
-    if (isAuthenticated) {
-      loadLiveData();
-    }
-  }, [activeNav]);
-
-  const loadLiveData = async () => {
+  const loadLiveData = async (force = false) => {
+    const now = Date.now();
+    if (!force && now - lastSyncRef.current < 180000) return;
+    lastSyncRef.current = now;
     setIsSyncing(true);
     try {
       const [prodsData, dealersData, enqsData, diseasesData, blogsData] = await Promise.all([
@@ -1635,7 +1675,7 @@ export const App: React.FC = () => {
             </div>
 
             <button
-              onClick={loadLiveData}
+              onClick={() => loadLiveData(true)}
               title="Refresh Data from Neon Cloud DB"
               className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition-all border border-slate-700 shrink-0"
             >
@@ -3173,7 +3213,7 @@ export const App: React.FC = () => {
                             Click to Select / Upload Photo from Computer or Mobile
                           </span>
                           <span className="text-[10px] text-slate-400 mt-1">
-                            PNG, JPG, WEBP formats supported (Maximum 5MB)
+                            PNG, JPG, WEBP supported (Auto-compressed to ~50-80 KB)
                           </span>
                           <input
                             type="file"
