@@ -345,6 +345,41 @@ export const deleteBlogApi = async (id: string) => {
   }
 };
 
+// ─── WEBSITE ANALYTICS (VIEWS & VISITORS) ──────────────────────────────────
+export interface SiteVisitStats {
+  totalViews: number;
+  uniqueVisitors: number;
+  todayViews: number;
+  todayDate?: string;
+  lastVisitedAt: string | null;
+  lastPage?: string;
+  source?: string;
+}
+
+export const getWebsiteViewsApi = async (fresh = false): Promise<SiteVisitStats | null> => {
+  try {
+    const query = fresh ? '?fresh=1' : '';
+    const res = await fetch(`${API_BASE_URL}/analytics/views${query}`, { cache: 'no-store' });
+    if (res.ok) {
+      const json = await res.json();
+      const data = json?.data || json;
+      if (data && typeof data.totalViews === 'number') {
+        syncToBridge('animex_live_site_views', data);
+        return data;
+      }
+    }
+  } catch (error) {
+    console.warn('Backend API unreachable for website analytics:', error);
+  }
+
+  try {
+    const cached = localStorage.getItem('animex_live_site_views');
+    if (cached) return JSON.parse(cached);
+  } catch (e) {}
+
+  return null;
+};
+
 // ─── SYNC HELPER FOR DIRECT TAB-TO-TAB BROADCAST ──────────────────────────
 export const broadcastLiveUpdate = (key: string, data: any) => {
   syncToBridge(key, data);

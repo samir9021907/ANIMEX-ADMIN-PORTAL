@@ -72,6 +72,8 @@ import {
   createBlogApi,
   updateBlogApi,
   deleteBlogApi,
+  getWebsiteViewsApi,
+  SiteVisitStats,
   broadcastLiveUpdate,
   API_BASE_URL 
 } from './services/api';
@@ -500,6 +502,35 @@ export const App: React.FC = () => {
   const [isSyncing, setIsSyncing] = useState(false);
   const [dealerErrors, setDealerErrors] = useState<Record<string, string>>({});
   const lastSyncRef = React.useRef<number>(0);
+
+  // Live Main Website Views & Visitors Counter (Top-right corner widget)
+  const [siteViews, setSiteViews] = useState<SiteVisitStats>(() => {
+    const defaults: SiteVisitStats = {
+      totalViews: 0,
+      uniqueVisitors: 0,
+      todayViews: 0,
+      lastVisitedAt: null,
+      lastPage: '#/home',
+    };
+    try {
+      const saved = localStorage.getItem('animex_live_site_views');
+      if (saved) return { ...defaults, ...JSON.parse(saved) };
+    } catch {}
+    return defaults;
+  });
+  const [showViewsPopover, setShowViewsPopover] = useState(false);
+  const [isRefreshingViews, setIsRefreshingViews] = useState(false);
+
+  const refreshSiteViews = async (fresh = true) => {
+    setIsRefreshingViews(true);
+    try {
+      const stats = await getWebsiteViewsApi(fresh);
+      if (stats) setSiteViews(stats);
+    } finally {
+      setIsRefreshingViews(false);
+    }
+  };
+
   const showToast = (message: string, type: 'success' | 'error' = 'success') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 3500);
@@ -513,8 +544,18 @@ export const App: React.FC = () => {
     const onFocus = () => loadLiveData(false);
     window.addEventListener('focus', onFocus);
 
+    // Refresh lightweight website view counter every 45s while tab is visible
+    const viewsTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        getWebsiteViewsApi(false).then(stats => {
+          if (stats) setSiteViews(stats);
+        });
+      }
+    }, 45000);
+
     return () => {
       window.removeEventListener('focus', onFocus);
+      window.clearInterval(viewsTimer);
     };
   }, [isAuthenticated]);
 
@@ -524,13 +565,15 @@ export const App: React.FC = () => {
     lastSyncRef.current = now;
     setIsSyncing(true);
     try {
-      const [prodsData, dealersData, enqsData, diseasesData, blogsData] = await Promise.all([
+      const [prodsData, dealersData, enqsData, diseasesData, blogsData, viewsData] = await Promise.all([
         getProducts(),
         getDealers(),
         getEnquiries(),
         getDiseases(),
-        getBlogs()
+        getBlogs(),
+        getWebsiteViewsApi(force)
       ]);
+      if (viewsData) setSiteViews(viewsData);
       if (prodsData && Array.isArray(prodsData) && prodsData.length > 0) setProducts(prodsData);
       if (dealersData && Array.isArray(dealersData) && dealersData.length > 0) setDealers(dealersData);
       if (enqsData && Array.isArray(enqsData) && enqsData.length > 0) {
@@ -1690,7 +1733,105 @@ export const App: React.FC = () => {
             </span>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0 relative">
+            {/* Live Public Website Views & Visitors Counter (Instagram-style top-corner pill) */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !showViewsPopover;
+                  setShowViewsPopover(next);
+                  if (next) refreshSiteViews(true);
+                }}
+                title="Main Website Views & Visitors (Click for details)"
+                className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-fuchsia-500/15 via-rose-500/15 to-orange-500/15 border border-rose-500/35 hover:border-rose-400/60 text-rose-100 text-xs font-bold transition-all shadow-sm"
+              >
+                <span className="w-2 h-2 rounded-full bg-rose-400 animate-pulse shrink-0"></span>
+                <Eye className="w-3.5 h-3.5 text-rose-300 shrink-0" />
+                <span className="font-black text-white tabular-nums">
+                  {siteViews.totalViews.toLocaleString('en-IN')}
+                </span>
+                <span className="hidden sm:inline text-rose-200/90 font-semibold">Views</span>
+                <span className="hidden md:inline text-slate-400">•</span>
+                <span className="hidden md:inline font-black text-amber-300 tabular-nums">
+                  {siteViews.uniqueVisitors.toLocaleString('en-IN')}
+                </span>
+                <span className="hidden md:inline text-amber-200/90 font-semibold">Visits</span>
+              </button>
+
+              {showViewsPopover && (
+                <div className="absolute right-0 mt-2 w-72 sm:w-80 rounded-2xl bg-slate-900 border border-slate-700/80 shadow-2xl p-4 z-50 space-y-3">
+                  <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
+                    <div className="flex items-center gap-2">
+                      <Eye className="w-4 h-4 text-rose-400" />
+                      <span className="text-xs font-black uppercase tracking-wider text-white">
+                        Website Traffic & Views
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowViewsPopover(false)}
+                      aria-label="Close website views breakdown"
+                      className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20">
+                      <div className="text-lg font-black text-white tabular-nums">
+                        {siteViews.totalViews.toLocaleString('en-IN')}
+                      </div>
+                      <div className="text-[10px] font-bold text-rose-300 uppercase">Total Views</div>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20">
+                      <div className="text-lg font-black text-white tabular-nums">
+                        {siteViews.uniqueVisitors.toLocaleString('en-IN')}
+                      </div>
+                      <div className="text-[10px] font-bold text-amber-300 uppercase">Unique Visits</div>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                      <div className="text-lg font-black text-white tabular-nums">
+                        {siteViews.todayViews.toLocaleString('en-IN')}
+                      </div>
+                      <div className="text-[10px] font-bold text-emerald-300 uppercase">Today</div>
+                    </div>
+                  </div>
+
+                  <div className="text-[11px] text-slate-400 space-y-1 bg-slate-950/60 rounded-xl p-2.5 border border-slate-800">
+                    <div className="flex justify-between">
+                      <span>Last Visit:</span>
+                      <span className="text-slate-200 font-semibold">
+                        {siteViews.lastVisitedAt
+                          ? new Date(siteViews.lastVisitedAt).toLocaleString('en-IN', {
+                              day: '2-digit',
+                              month: 'short',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })
+                          : 'Waiting for first visit'}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Tracking Scope:</span>
+                      <span className="text-emerald-400 font-semibold">Vercel + Custom Domain</span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => refreshSiteViews(true)}
+                    disabled={isRefreshingViews}
+                    className="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white flex items-center justify-center gap-1.5 border border-slate-700 transition-all"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isRefreshingViews ? 'animate-spin text-rose-400' : ''}`} />
+                    <span>{isRefreshingViews ? 'Updating...' : 'Refresh Live Count'}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
             {/* Direct Link to Live Customer Website */}
             <a
               href="https://animex-animal-health-care-private-limited.vercel.app/"
