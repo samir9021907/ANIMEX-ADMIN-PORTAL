@@ -546,9 +546,15 @@ export const App: React.FC = () => {
 
         if (realEnquiries.length > 0) setEnquiries(realEnquiries);
         if (liveLeads.length > 0) {
+          const uniqueMap = new Map<string, { id: string; email: string; date: string; status: string }>();
+          for (const lead of liveLeads) {
+            const key = String(lead.email).trim().toLowerCase();
+            if (key && !uniqueMap.has(key)) uniqueMap.set(key, lead);
+          }
+          const uniqueLiveLeads = Array.from(uniqueMap.values());
           setSubscribers(prev => {
-            const seen = new Set(liveLeads.map((l: any) => l.email.toLowerCase()));
-            return [...liveLeads, ...prev.filter(p => !seen.has(p.email.toLowerCase()))];
+            const seen = new Set(uniqueLiveLeads.map(l => l.email.toLowerCase()));
+            return [...uniqueLiveLeads, ...prev.filter(p => !seen.has(p.email.toLowerCase()))];
           });
         }
       }
@@ -1318,23 +1324,31 @@ export const App: React.FC = () => {
     }
   };
 
-  // Export CSV
+  // Export CSV (UTF-8 BOM for clean Windows Excel opening)
+  const csvCell = (val: unknown) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+
   const exportCSV = (type: 'products' | 'dealers' | 'subscribers') => {
     let csvContent = '';
     let fileName = '';
 
     if (type === 'products') {
-      csvContent = 'ID,Title,SKU,Category,Animals\n' + products.map(p => `"${p.id}","${p.title}","${p.sku}","${p.category}","${p.targetAnimals.join(';')}"`).join('\n');
+      csvContent =
+        'ID,Title,SKU,Category,Animals\n' +
+        products.map(p => [p.id, p.title, p.sku, p.category, p.targetAnimals.join(';')].map(csvCell).join(',')).join('\n');
       fileName = 'animex-products.csv';
     } else if (type === 'dealers') {
-      csvContent = 'ID,FirmName,ContactPerson,Phone,District,State,Status\n' + dealers.map(d => `"${d.id}","${d.firmName}","${d.contactName}","${d.phone}","${d.district}","${d.state}","${d.status}"`).join('\n');
+      csvContent =
+        'ID,FirmName,ContactPerson,Phone,District,State,Status\n' +
+        dealers.map(d => [d.id, d.firmName, d.contactName, d.phone, d.district, d.state, d.status].map(csvCell).join(',')).join('\n');
       fileName = 'animex-dealers.csv';
     } else {
-      csvContent = 'ID,Email,Date,Status\n' + subscribers.map(s => `"${s.id}","${s.email}","${s.date}","${s.status}"`).join('\n');
+      csvContent =
+        'ID,Email,Date,Status\n' +
+        subscribers.map(s => [s.id, s.email, s.date, s.status].map(csvCell).join(',')).join('\n');
       fileName = 'animex-subscribers.csv';
     }
 
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -1342,7 +1356,20 @@ export const App: React.FC = () => {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
     showToast(`Downloaded ${fileName} successfully!`);
+  };
+
+  const handleRemoveSubscriber = async (sub: { id: string; email: string }) => {
+    const nextList = subscribers.filter(x => x.id !== sub.id);
+    setSubscribers(nextList);
+    try {
+      localStorage.setItem('animex_newsletter_subscribers', JSON.stringify(nextList));
+    } catch {}
+    if (!sub.id.startsWith('sub-')) {
+      await deleteEnquiryApi(sub.id);
+    }
+    showToast('Subscriber removed.', 'error');
   };
 
   // Filtered Products
@@ -2867,7 +2894,7 @@ export const App: React.FC = () => {
                 <div className="flex flex-wrap items-center gap-3">
                   {subscribers.length > 0 && (
                     <a
-                      href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(companySettings.email || 'animexanimalhealthcare@gmail.com')}&bcc=${encodeURIComponent(subscribers.map(s => s.email).join(','))}&su=${encodeURIComponent('ANIMEX Animal Health Care — New Products & Offers')}&body=${encodeURIComponent('Namaskar,\n\nCheck out our latest veterinary formulations & offers from ANIMEX ANIMAL HEALTH CARE PRIVATE LIMITED:\nhttps://animex-animal-health-care-private-limited.vercel.app/\n\nHelpline / WhatsApp: +91 8999323908\n')}`}
+                      href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(companySettings.email || 'animexanimalhealthcare@gmail.com')}&bcc=${encodeURIComponent(Array.from(new Set(subscribers.map(s => s.email.trim().toLowerCase()).filter(Boolean))).join(','))}&su=${encodeURIComponent('ANIMEX Animal Health Care — New Products & Offers')}&body=${encodeURIComponent('Namaskar,\n\nCheck out our latest veterinary formulations & offers from ANIMEX ANIMAL HEALTH CARE PRIVATE LIMITED:\nhttps://animex-animal-health-care-private-limited.vercel.app/\n\nHelpline / WhatsApp: +91 8999323908\n')}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-600 hover:from-purple-600 hover:to-indigo-700 text-white text-xs font-bold shadow-lg shadow-purple-500/25 transition-all"
@@ -2913,13 +2940,7 @@ export const App: React.FC = () => {
                           <span>Email</span>
                         </a>
                         <button
-                          onClick={async () => {
-                            setSubscribers(prev => prev.filter(x => x.id !== s.id));
-                            if (!s.id.startsWith('sub-')) {
-                              await deleteEnquiryApi(s.id);
-                            }
-                            showToast('Subscriber removed.', 'error');
-                          }}
+                          onClick={() => handleRemoveSubscriber(s)}
                           title="Remove Subscriber"
                           className="p-2 rounded-xl bg-slate-800 hover:text-rose-400 text-slate-400 border border-slate-700"
                         >
@@ -2968,13 +2989,7 @@ export const App: React.FC = () => {
                               <Mail className="w-4 h-4" />
                             </a>
                             <button
-                              onClick={async () => {
-                                setSubscribers(prev => prev.filter(x => x.id !== s.id));
-                                if (!s.id.startsWith('sub-')) {
-                                  await deleteEnquiryApi(s.id);
-                                }
-                                showToast('Subscriber removed.', 'error');
-                              }}
+                              onClick={() => handleRemoveSubscriber(s)}
                               title="Remove Subscriber"
                               className="p-1.5 rounded-lg bg-slate-800 hover:text-rose-400 text-slate-400"
                             >
