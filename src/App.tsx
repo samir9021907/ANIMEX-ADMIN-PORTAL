@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import * as XLSX from 'xlsx';
 import { 
   ShieldCheck, 
   Plus, 
@@ -1324,29 +1325,38 @@ export const App: React.FC = () => {
     }
   };
 
-  // Export CSV (UTF-8 BOM for clean Windows Excel opening)
+  // Shared Export Dataset Builder for CSV & Microsoft Excel (.xlsx)
+  const getExportDataset = (type: 'products' | 'dealers' | 'subscribers') => {
+    if (type === 'products') {
+      return {
+        baseName: 'animex-products',
+        sheetName: 'Products',
+        headers: ['ID', 'Title', 'SKU', 'Category', 'Animals'],
+        rows: products.map(p => [p.id, p.title, p.sku, p.category, p.targetAnimals.join('; ')]),
+      };
+    }
+    if (type === 'dealers') {
+      return {
+        baseName: 'animex-dealers',
+        sheetName: 'Dealers',
+        headers: ['ID', 'Firm Name', 'Contact Person', 'Phone', 'District', 'State', 'Status'],
+        rows: dealers.map(d => [d.id, d.firmName, d.contactName, d.phone, d.district, d.state, d.status]),
+      };
+    }
+    return {
+      baseName: 'animex-subscribers',
+      sheetName: 'Email Leads',
+      headers: ['ID', 'Email', 'Date', 'Status'],
+      rows: subscribers.map(s => [s.id, s.email, s.date, s.status]),
+    };
+  };
+
   const csvCell = (val: unknown) => `"${String(val ?? '').replace(/"/g, '""')}"`;
 
   const exportCSV = (type: 'products' | 'dealers' | 'subscribers') => {
-    let csvContent = '';
-    let fileName = '';
-
-    if (type === 'products') {
-      csvContent =
-        'ID,Title,SKU,Category,Animals\n' +
-        products.map(p => [p.id, p.title, p.sku, p.category, p.targetAnimals.join(';')].map(csvCell).join(',')).join('\n');
-      fileName = 'animex-products.csv';
-    } else if (type === 'dealers') {
-      csvContent =
-        'ID,FirmName,ContactPerson,Phone,District,State,Status\n' +
-        dealers.map(d => [d.id, d.firmName, d.contactName, d.phone, d.district, d.state, d.status].map(csvCell).join(',')).join('\n');
-      fileName = 'animex-dealers.csv';
-    } else {
-      csvContent =
-        'ID,Email,Date,Status\n' +
-        subscribers.map(s => [s.id, s.email, s.date, s.status].map(csvCell).join(',')).join('\n');
-      fileName = 'animex-subscribers.csv';
-    }
+    const { baseName, headers, rows } = getExportDataset(type);
+    const fileName = `${baseName}.csv`;
+    const csvContent = [headers.map(csvCell).join(','), ...rows.map(r => r.map(csvCell).join(','))].join('\n');
 
     const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -1358,6 +1368,21 @@ export const App: React.FC = () => {
     document.body.removeChild(link);
     setTimeout(() => URL.revokeObjectURL(url), 5000);
     showToast(`Downloaded ${fileName} successfully!`);
+  };
+
+  const exportExcel = (type: 'products' | 'dealers' | 'subscribers') => {
+    const { baseName, sheetName, headers, rows } = getExportDataset(type);
+    const fileName = `${baseName}.xlsx`;
+    const sheetData = [headers, ...rows];
+    const worksheet = XLSX.utils.aoa_to_sheet(sheetData);
+    worksheet['!cols'] = headers.map((h, colIdx) => {
+      const maxLen = Math.max(h.length, ...rows.map(r => String(r[colIdx] ?? '').length));
+      return { wch: Math.min(48, Math.max(12, maxLen + 4)) };
+    });
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
+    XLSX.writeFile(workbook, fileName);
+    showToast(`Downloaded Excel file ${fileName} successfully!`);
   };
 
   const handleRemoveSubscriber = async (sub: { id: string; email: string }) => {
@@ -1868,6 +1893,14 @@ export const App: React.FC = () => {
 
                 <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
                   <button
+                    onClick={() => exportExcel('products')}
+                    className="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 text-xs font-bold border border-emerald-500/30 transition-all flex-1 sm:flex-initial"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Export Excel (.xlsx)</span>
+                  </button>
+
+                  <button
                     onClick={() => exportCSV('products')}
                     className="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold border border-slate-700 transition-all flex-1 sm:flex-initial"
                   >
@@ -2057,6 +2090,14 @@ export const App: React.FC = () => {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+                  <button
+                    onClick={() => exportExcel('dealers')}
+                    className="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 text-xs font-bold border border-emerald-500/30 transition-all flex-1 sm:flex-initial"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Export Excel (.xlsx)</span>
+                  </button>
+
                   <button
                     onClick={() => exportCSV('dealers')}
                     className="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold border border-slate-700 transition-all flex-1 sm:flex-initial"
@@ -2903,6 +2944,14 @@ export const App: React.FC = () => {
                       <span>Send Bulk Update via Gmail</span>
                     </a>
                   )}
+
+                  <button
+                    onClick={() => exportExcel('subscribers')}
+                    className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 text-xs font-bold border border-emerald-500/30 transition-all"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Export Excel (.xlsx)</span>
+                  </button>
 
                   <button
                     onClick={() => exportCSV('subscribers')}
