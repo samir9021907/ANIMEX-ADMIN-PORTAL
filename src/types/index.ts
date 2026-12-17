@@ -22,6 +22,8 @@ export interface Product {
   ingredients: ProductIngredient[];
   dosage: string;
   diseases: string[];
+  mrp?: string;
+  storageInfo?: string;
 }
 
 export interface Category {
@@ -179,9 +181,24 @@ export interface PortalAccessUser {
   id: string;
   name: string;
   email: string;
-  password: string;
+  phone?: string;
+  password?: string;
   role: string;
   allowedTabs: string[];
+  isOwner?: boolean;
   active: boolean;
+  createdAt: string;
+}
+
+export interface ProductReview {
+  id: string;
+  productId: string;
+  reviewerName: string;
+  location: string;
+  animalType: string;
+  rating: number;
+  comment: string;
+  verified: boolean;
+  status: 'APPROVED' | 'PENDING' | 'HIDDEN';
   createdAt: string;
 }

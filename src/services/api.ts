@@ -1,13 +1,109 @@
 // Centralized API Service for ANIMEX Animal Health Care Admin Portal
-export const API_BASE_URL = (import.meta as any).env?.VITE_API_URL || 'https://animex-backend-tr5q.onrender.com/api';
+const isLocalHost =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 
-// Shared localStorage bridge helper
+export const API_BASE_URL =
+  (import.meta as any).env?.VITE_API_URL ||
+  (isLocalHost ? 'http://localhost:5000/api' : 'https://animex-backend-tr5q.onrender.com/api');
+
+export const TOKEN_STORAGE_KEY = 'animex_admin_token';
+
+export const getAuthToken = (): string => {
+  try {
+    return localStorage.getItem(TOKEN_STORAGE_KEY) || '';
+  } catch {
+    return '';
+  }
+};
+
+export const setAuthToken = (token: string) => {
+  try {
+    if (token) localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    else localStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {}
+};
+
+const authHeaders = (extra?: Record<string, string>): Record<string, string> => {
+  const token = getAuthToken();
+  return {
+    ...(extra || {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+};
+
 const syncToBridge = (key: string, data: any) => {
   try {
     localStorage.setItem(key, JSON.stringify(data));
   } catch (e) {
     console.warn('Storage sync error:', e);
   }
+};
+
+const requestJson = async (path: string, options: RequestInit = {}) => {
+  try {
+    const res = await fetch(`${API_BASE_URL}${path}`, {
+      ...options,
+      headers: authHeaders(options.headers as Record<string, string>),
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok) {
+      return {
+        success: false,
+        status: res.status,
+        message: json?.message || `Request failed (${res.status})`,
+      };
+    }
+    return json;
+  } catch (error: any) {
+    console.warn(`API request failed for ${path}:`, error);
+    return null;
+  }
+};
+
+// ─── AUTH & PORTAL ACCESS USERS ───────────────────────────────────────────
+export const loginAdminApi = async (identifier: string, password: string) => {
+  return requestJson('/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ identifier, password }),
+  });
+};
+
+export const fetchCurrentAdminApi = async () => {
+  return requestJson('/auth/me', { cache: 'no-store' });
+};
+
+export const fetchPortalUsersApi = async () => {
+  const res = await requestJson('/auth/users', { cache: 'no-store' });
+  return res?.data || null;
+};
+
+export const createPortalUserApi = async (payload: {
+  name: string;
+  email: string;
+  phone?: string;
+  password: string;
+  role: string;
+  allowedTabs: string[];
+}) => {
+  return requestJson('/auth/users', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+};
+
+export const updatePortalUserApi = async (id: string, updates: any) => {
+  return requestJson(`/auth/users/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(updates),
+  });
+};
+
+export const deletePortalUserApi = async (id: string) => {
+  return requestJson(`/auth/users/${id}`, { method: 'DELETE' });
 };
 
 // ─── PRODUCTS ─────────────────────────────────────────────────────────────
@@ -40,50 +136,43 @@ export const getProducts = async (filters?: {
   try {
     const cached = localStorage.getItem('animex_live_products');
     if (cached) return JSON.parse(cached);
-  } catch (e) {}
+  } catch {}
 
   return null;
 };
 
-export const createProductApi = async (productData: any) => {
-  try {
-    const res = await fetch(`${API_BASE_URL}/products`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(productData),
-    });
-    return await res.json();
-  } catch (error) {
-    console.warn('API error creating product:', error);
-    return null;
-  }
+export const createProductApi = (productData: any) =>
+  requestJson('/products', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(productData),
+  });
+
+export const updateProductApi = (id: string, productData: any) =>
+  requestJson(`/products/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(productData),
+  });
+
+export const deleteProductApi = (id: string) =>
+  requestJson(`/products/${id}`, { method: 'DELETE' });
+
+// ─── PRODUCT REVIEWS ──────────────────────────────────────────────────────
+export const getReviewsApi = async () => {
+  const res = await requestJson('/reviews', { cache: 'no-store' });
+  return Array.isArray(res?.data) ? res.data : null;
 };
 
-export const updateProductApi = async (id: string, productData: any) => {
-  try {
-    const res = await fetch(`${API_BASE_URL}/products/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(productData),
-    });
-    return await res.json();
-  } catch (error) {
-    console.warn('API error updating product:', error);
-    return null;
-  }
-};
+export const updateReviewApi = (id: string, updates: { status?: string; verified?: boolean }) =>
+  requestJson(`/reviews/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(updates),
+  });
 
-export const deleteProductApi = async (id: string) => {
-  try {
-    const res = await fetch(`${API_BASE_URL}/products/${id}`, {
-      method: 'DELETE',
-    });
-    return await res.json();
-  } catch (error) {
-    console.warn('API error deleting product:', error);
-    return null;
-  }
-};
+export const deleteReviewApi = (id: string) =>
+  requestJson(`/reviews/${id}`, { method: 'DELETE' });
 
 // ─── DEALERS ──────────────────────────────────────────────────────────────
 export const getDealers = async (filters?: { state?: string; district?: string }) => {
@@ -92,7 +181,10 @@ export const getDealers = async (filters?: { state?: string; district?: string }
     if (filters?.state) params.append('state', filters.state);
     if (filters?.district) params.append('district', filters.district);
 
-    const res = await fetch(`${API_BASE_URL}/dealers?${params.toString()}`, { cache: 'no-store' });
+    const res = await fetch(`${API_BASE_URL}/dealers?${params.toString()}`, {
+      cache: 'no-store',
+      headers: authHeaders(),
+    });
     if (res.ok) {
       const data = await res.json();
       const list = Array.isArray(data) ? data : data.data;
@@ -108,69 +200,42 @@ export const getDealers = async (filters?: { state?: string; district?: string }
   try {
     const cached = localStorage.getItem('animex_live_dealers');
     if (cached) return JSON.parse(cached);
-  } catch (e) {}
+  } catch {}
 
   return null;
 };
 
-export const registerDealerApi = async (dealerData: any) => {
-  try {
-    const res = await fetch(`${API_BASE_URL}/dealers/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(dealerData),
-    });
-    return await res.json();
-  } catch (error) {
-    console.warn('API error registering dealer:', error);
-    return null;
-  }
-};
+export const registerDealerApi = (dealerData: any) =>
+  requestJson('/dealers/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(dealerData),
+  });
 
-export const updateDealerStatusApi = async (id: string, status: string) => {
-  try {
-    const res = await fetch(`${API_BASE_URL}/dealers/${id}/status`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status }),
-    });
-    return await res.json();
-  } catch (error) {
-    console.warn('API error updating dealer status:', error);
-    return null;
-  }
-};
+export const updateDealerStatusApi = (id: string, status: string) =>
+  requestJson(`/dealers/${id}/status`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status }),
+  });
 
-export const updateDealerApi = async (id: string, dealerData: any) => {
-  try {
-    const res = await fetch(`${API_BASE_URL}/dealers/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(dealerData),
-    });
-    return await res.json();
-  } catch (error) {
-    console.warn('API error updating dealer:', error);
-    return null;
-  }
-};
+export const updateDealerApi = (id: string, dealerData: any) =>
+  requestJson(`/dealers/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(dealerData),
+  });
 
-export const deleteDealerApi = async (id: string) => {
-  try {
-    const res = await fetch(`${API_BASE_URL}/dealers/${id}`, {
-      method: 'DELETE',
-    });
-    return await res.json();
-  } catch (error) {
-    console.warn('API error deleting dealer:', error);
-    return null;
-  }
-};
+export const deleteDealerApi = (id: string) =>
+  requestJson(`/dealers/${id}`, { method: 'DELETE' });
 
 // ─── ENQUIRIES ────────────────────────────────────────────────────────────
 export const getEnquiries = async () => {
   try {
-    const res = await fetch(`${API_BASE_URL}/enquiries`, { cache: 'no-store' });
+    const res = await fetch(`${API_BASE_URL}/enquiries`, {
+      cache: 'no-store',
+      headers: authHeaders(),
+    });
     if (res.ok) {
       const data = await res.json();
       const list = Array.isArray(data) ? data : data.data;
@@ -186,36 +251,20 @@ export const getEnquiries = async () => {
   try {
     const cached = localStorage.getItem('animex_live_enquiries');
     if (cached) return JSON.parse(cached);
-  } catch (e) {}
+  } catch {}
 
   return null;
 };
 
-export const updateEnquiryStatusApi = async (id: string, status: string) => {
-  try {
-    const res = await fetch(`${API_BASE_URL}/enquiries/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status }),
-    });
-    return await res.json();
-  } catch (error) {
-    console.warn('API error updating enquiry status:', error);
-    return null;
-  }
-};
+export const updateEnquiryStatusApi = (id: string, status: string) =>
+  requestJson(`/enquiries/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status }),
+  });
 
-export const deleteEnquiryApi = async (id: string) => {
-  try {
-    const res = await fetch(`${API_BASE_URL}/enquiries/${id}`, {
-      method: 'DELETE',
-    });
-    return await res.json();
-  } catch (error) {
-    console.warn('API error deleting enquiry:', error);
-    return null;
-  }
-};
+export const deleteEnquiryApi = (id: string) =>
+  requestJson(`/enquiries/${id}`, { method: 'DELETE' });
 
 // ─── DISEASES ─────────────────────────────────────────────────────────────
 export const getDiseases = async () => {
@@ -236,50 +285,27 @@ export const getDiseases = async () => {
   try {
     const cached = localStorage.getItem('animex_live_diseases');
     if (cached) return JSON.parse(cached);
-  } catch (e) {}
+  } catch {}
 
   return null;
 };
 
-export const createDiseaseApi = async (diseaseData: any) => {
-  try {
-    const res = await fetch(`${API_BASE_URL}/diseases`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(diseaseData),
-    });
-    return await res.json();
-  } catch (error) {
-    console.warn('API error creating disease:', error);
-    return null;
-  }
-};
+export const createDiseaseApi = (diseaseData: any) =>
+  requestJson('/diseases', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(diseaseData),
+  });
 
-export const updateDiseaseApi = async (id: string, diseaseData: any) => {
-  try {
-    const res = await fetch(`${API_BASE_URL}/diseases/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(diseaseData),
-    });
-    return await res.json();
-  } catch (error) {
-    console.warn('API error updating disease:', error);
-    return null;
-  }
-};
+export const updateDiseaseApi = (id: string, diseaseData: any) =>
+  requestJson(`/diseases/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(diseaseData),
+  });
 
-export const deleteDiseaseApi = async (id: string) => {
-  try {
-    const res = await fetch(`${API_BASE_URL}/diseases/${id}`, {
-      method: 'DELETE',
-    });
-    return await res.json();
-  } catch (error) {
-    console.warn('API error deleting disease:', error);
-    return null;
-  }
-};
+export const deleteDiseaseApi = (id: string) =>
+  requestJson(`/diseases/${id}`, { method: 'DELETE' });
 
 // ─── BLOGS ────────────────────────────────────────────────────────────────
 export const getBlogs = async () => {
@@ -300,50 +326,66 @@ export const getBlogs = async () => {
   try {
     const cached = localStorage.getItem('animex_live_blogs');
     if (cached) return JSON.parse(cached);
-  } catch (e) {}
+  } catch {}
 
   return null;
 };
 
-export const createBlogApi = async (blogData: any) => {
-  try {
-    const res = await fetch(`${API_BASE_URL}/blogs`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(blogData),
-    });
-    return await res.json();
-  } catch (error) {
-    console.warn('API error creating blog:', error);
-    return null;
+export const createBlogApi = (blogData: any) =>
+  requestJson('/blogs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(blogData),
+  });
+
+export const updateBlogApi = (id: string, blogData: any) =>
+  requestJson(`/blogs/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(blogData),
+  });
+
+export const deleteBlogApi = (id: string) =>
+  requestJson(`/blogs/${id}`, { method: 'DELETE' });
+
+// ─── COMPANY SETTINGS & QUOTATIONS ────────────────────────────────────────
+export const getCompanySettingsApi = async () => {
+  const res = await requestJson('/company-details', { cache: 'no-store' });
+  if (res?.data) {
+    syncToBridge('animex_company_info', res.data);
+    return res.data;
   }
+  return null;
 };
 
-export const updateBlogApi = async (id: string, blogData: any) => {
-  try {
-    const res = await fetch(`${API_BASE_URL}/blogs/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(blogData),
-    });
-    return await res.json();
-  } catch (error) {
-    console.warn('API error updating blog:', error);
-    return null;
-  }
+export const updateCompanySettingsApi = (settings: any) =>
+  requestJson('/company-details', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(settings),
+  });
+
+export const getQuotationsApi = async () => {
+  const res = await requestJson('/quotations', { cache: 'no-store' });
+  return Array.isArray(res?.data) ? res.data : null;
 };
 
-export const deleteBlogApi = async (id: string) => {
-  try {
-    const res = await fetch(`${API_BASE_URL}/blogs/${id}`, {
-      method: 'DELETE',
-    });
-    return await res.json();
-  } catch (error) {
-    console.warn('API error deleting blog:', error);
-    return null;
-  }
-};
+export const saveQuotationApi = (quote: any) =>
+  requestJson('/quotations', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(quote),
+  });
+
+export const updateQuotationStatusApi = (id: string, status: string) =>
+  requestJson(`/quotations/${id}/status`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status }),
+  });
+
+export const deleteQuotationApi = (id: string) =>
+  requestJson(`/quotations/${id}`, { method: 'DELETE' });
 
 // ─── WEBSITE ANALYTICS (VIEWS & VISITORS) ──────────────────────────────────
 export interface SiteVisitStats {
@@ -375,12 +417,22 @@ export const getWebsiteViewsApi = async (fresh = false): Promise<SiteVisitStats 
   try {
     const cached = localStorage.getItem('animex_live_site_views');
     if (cached) return JSON.parse(cached);
-  } catch (e) {}
+  } catch {}
 
   return null;
 };
 
-// ─── SYNC HELPER FOR DIRECT TAB-TO-TAB BROADCAST ──────────────────────────
 export const broadcastLiveUpdate = (key: string, data: any) => {
   syncToBridge(key, data);
+};
+
+export const getBackendHealthApi = async (): Promise<{ dbConnected: boolean; database: string } | null> => {
+  try {
+    const rootUrl = API_BASE_URL.replace(/\/api\/?$/, '');
+    const res = await fetch(`${rootUrl}/health`, { cache: 'no-store' });
+    if (res.ok) {
+      return await res.json();
+    }
+  } catch {}
+  return null;
 };

@@ -153,7 +153,7 @@ export const Footer: React.FC<FooterProps> = ({ setActiveTab }) => {
             {subscribed ? (
               <div className="bg-emerald-500/20 border border-emerald-500/50 text-emerald-400 p-3 rounded-xl text-xs font-bold flex items-center gap-2 animate-in fade-in duration-200">
                 <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
-                <span>✓ Subscribed successfully! (ANIMEX अपडेट्ससाठी ई-मेल नोंदवला गेला आहे)</span>
+                <span>✓ Subscribed successfully! You will now receive ANIMEX product &amp; catalog updates.</span>
               </div>
             ) : null}
           </form>

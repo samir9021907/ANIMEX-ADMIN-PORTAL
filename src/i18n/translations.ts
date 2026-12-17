@@ -24,9 +24,9 @@ export const translations: TranslationDictionary = {
     mr: "सीएमएस अ‍ॅडमिन पॅनेल"
   },
   searchPlaceholder: {
-    en: "Search 50+ Products",
-    hi: "50+ उत्पाद खोजें",
-    mr: "५०+ उत्पादने शोधा"
+    en: "Search Veterinary Products",
+    hi: "पशु चिकित्सा उत्पाद खोजें",
+    mr: "पशुवैद्यकीय उत्पादने शोधा"
   },
   whatsappInquiry: {
     en: "WhatsApp Inquiry",
@@ -68,9 +68,9 @@ export const translations: TranslationDictionary = {
 
   // Hero Section
   heroBadge: {
-    en: "Trusted Veterinary Healthcare Partner Since 2012",
-    hi: "2012 से भरोसेमंद पशु स्वास्थ्य सेवा भागीदार",
-    mr: "२०१२ पासून विश्वासू पशु आरोग्य सेवा भागीदार"
+    en: "GMP & ISO 9001:2015 Veterinary Healthcare Partner",
+    hi: "GMP एवं ISO 9001:2015 प्रमाणित पशु स्वास्थ्य भागीदार",
+    mr: "GMP आणि ISO 9001:2015 प्रमाणित पशु आरोग्य भागीदार"
   },
   heroTitlePrefix: {
     en: "Advanced Science For Better",

@@ -62,7 +62,7 @@ export const COMPANY_DETAILS = {
   tagline: 'Healthy Animals... Prosperous Farms!',
   address: '0208/RVN Havaldar Mala, Bahadurpur, Kopargaon Jawalke, Dist. Ahmednagar - 423605, Maharashtra, India',
   phone: '8999323908',
-  tollFree: '1800-123-4567',
+  tollFree: '+91 8999323908',
   email: 'animexanimalhealthcare@gmail.com',
   directors: [
     { name: 'Karan Vijay Rahane', din: '11743258', designation: 'Director', dateOfAppointment: '26-05-2026' },
@@ -85,7 +85,7 @@ export const CATEGORIES = [
 export const DISEASES: SeedDisease[] = [
   {
     id: 'dis-1',
-    name: 'Milk Fever & Hypocalcemia (दूध की बीमारी)',
+    name: 'Milk Fever & Post-Calving Hypocalcemia',
     slug: 'milk-fever-hypocalcemia',
     summary: 'Sudden drop in blood calcium level post-calving causing paralysis, weakness, and severe milk reduction.',
     symptoms: 'Inability to stand, cold ears, dull eyes, severe milk yield reduction, muscle tremors.',
@@ -94,7 +94,7 @@ export const DISEASES: SeedDisease[] = [
   },
   {
     id: 'dis-2',
-    name: 'Poor Digestion, Bloating & Anorexia (अपच व आफरा)',
+    name: 'Poor Digestion, Bloating & Anorexia',
     slug: 'poor-digestion-bloating',
     summary: 'Rumen motility slowdown, gas accumulation, indigestive bloat, and off-feed condition.',
     symptoms: 'Loss of appetite, hard feces, abdominal distension, reduced rumination.',
@@ -103,7 +103,7 @@ export const DISEASES: SeedDisease[] = [
   },
   {
     id: 'dis-3',
-    name: 'Liver Dysfunction & Toxin Stress (लीवर कमजोरी व टॉक्सिन)',
+    name: 'Liver Dysfunction & Feed Toxin Stress',
     slug: 'liver-dysfunction-toxin',
     summary: 'Feed toxin buildup, hepatitis, fatty liver, and reduced nutrient absorption.',
     symptoms: 'Sluggish feed intake, dull skin coat, jaundice, poor growth rate, reduced immunity.',
@@ -112,7 +112,7 @@ export const DISEASES: SeedDisease[] = [
   },
   {
     id: 'dis-4',
-    name: 'Bone Weakness & Mineral Deficiency (हड्डी कमजोरी)',
+    name: 'Bone Weakness & Trace Mineral Deficiency',
     slug: 'bone-weakness-deficiency',
     summary: 'Fragile joints, pica (eating mud/plastic), and slow body growth in young calves.',
     symptoms: 'Joint stiffness, difficulty standing, licking soil or walls, rickets.',
@@ -202,20 +202,20 @@ export const PRODUCTS: SeedProduct[] = [
     slug: 'rumen-mex-gut-health',
     sku: 'AMX-RUM-MEX-03',
     category: 'Rumen & Gut Health',
-    summary: 'Natural Herbal Formula with Minerals, Lactobacillus, Herbs Extracts for Rumen Motility & Digestion (रूमेन व पाचन तंत्र मजबूत).',
-    description: 'RUMEN MEX is a highly effective natural herbal liquid formulation enriched with digestive minerals, active Lactobacillus strains, and plant extracts. Specially designed to treat bloating (आफरा), indigestion (अपच), gas, and sluggish rumen action while boosting daily milk yield and beneficial gut flora.',
+    summary: 'Natural Herbal Rumenotoric with Bio-Active Minerals, Lactobacillus & Carminative Extracts for Optimal Digestion.',
+    description: 'RUMEN MEX is an effective natural herbal liquid formulation enriched with digestive minerals, active Lactobacillus strains, and standardized plant extracts. Designed to relieve tympany/bloating, indigestion, gas accumulation, and sluggish rumen motility while boosting daily milk yield and beneficial gut microflora.',
     targetAnimals: ['COW', 'BUFFALO', 'GOAT', 'SHEEP', 'HORSE'],
     isFeatured: true,
     isBestSeller: true,
     image: '/images/rumen-mex.jpg',
     variants: ['300 ml Bottle', '1 Litre Bottle'],
     benefits: [
-      'बेहतर पाचन और भूख में वृद्धि (रूमेन की क्रिया को सक्रिय करे)',
-      'गैस, आफरा (bloating) और अपच से तुरंत राहत',
-      'लाभदायक बैक्टीरिया (Lactobacillus & Probiotics) का विकास',
-      'दूध उत्पादन व गुणवत्ता में उल्लेखनीय वृद्धि',
-      'रोग प्रतिरोधक क्षमता (Immunity) में सुधार',
-      '100% हर्बल और सुरक्षित - कोई साइड इफेक्ट नहीं'
+      'Stimulates healthy rumen motility, cud chewing & daily feed intake',
+      'Provides rapid relief from tympany (bloating), gas & digestive upset',
+      'Supports growth of beneficial Lactobacillus & gut probiotic flora',
+      'Helps improve milk yield and feed conversion efficiency',
+      'Strengthens digestive resilience and natural immunity',
+      '100% herbal bio-buffer formulation — gentle and non-irritating'
     ],
     ingredients: [
       { name: 'Lactobacillus Spores', quantity: '10 Billion CFU' },
@@ -223,7 +223,7 @@ export const PRODUCTS: SeedProduct[] = [
       { name: 'Ginger Extract', quantity: '1,200 mg' },
       { name: 'Ajwain & Herbal Extract', quantity: '2,500 mg' }
     ],
-    dosage: 'बड़े पशु (गाय, भैंस, घोड़ा): 300 ml. प्रतिदिन (3-5 दिन) | छोटे पशु (बकरा, भेड़, बछड़े): 150 ml. प्रतिदिन (4-6 दिन).',
+    dosage: 'Large Animals (Cattle, Buffalo, Horse): 300 ml daily for 3-5 days | Small Animals (Goat, Sheep, Calf): 150 ml daily for 4-6 days.',
     diseases: ['poor-digestion-bloating']
   },
   {
@@ -240,11 +240,11 @@ export const PRODUCTS: SeedProduct[] = [
     image: '/images/animex-liv.jpg',
     variants: ['500 ml', '1 Litre Bottle', '5 Litre Can'],
     benefits: [
-      'लीवर की टॉक्सिन एवं हानिकारक पदार्थों से सुरक्षा',
-      'हानिकारक टॉक्सिन बाहर निकालकर लीवर डिटॉक्स करता है',
-      'भूख बढ़ाए और पाचन शक्ति में सुधार करे',
-      'दूध उत्पादन एवं फैट की मात्रा में वृद्धि',
-      'कम बीमारी, बेहतर शारीरिक विकास और ज्यादा मुनाफा'
+      'Protects hepatic cells against mycotoxins, aflatoxins & chemical stress',
+      'Supports natural liver detoxification and bile secretion',
+      'Improves appetite, dry matter intake & nutrient assimilation',
+      'Promotes higher daily milk output and healthy fat levels',
+      'Supports faster recovery, vitality & weight gain in livestock & poultry'
     ],
     ingredients: [
       { name: 'Choline Chloride', quantity: '1,500 mg' },
@@ -262,7 +262,7 @@ export const PRODUCTS: SeedProduct[] = [
     slug: 'utrimex-uterine-cleanser',
     sku: 'AMX-UTRI-05',
     category: 'Uterine & Fertility Boosters',
-    summary: 'गाय-भैंस के लिए गर्भाशय की पूरी देखभाल - Herbal Based Natural & Safe Uterine Cleanser & Restorative.',
+    summary: 'Comprehensive Post-Calving Herbal Uterine Cleanser & Reproductive Tonic for Cows & Buffaloes.',
     description: 'UTRIMEX is a highly potent herbal uterine cleanser and tonic formulated to clean the uterus post-calving, remove placenta/pus/debris, prevent uterine bacterial infections, contract uterine walls, and bring cows & buffaloes into timely heat cycles for higher milk productivity.',
     targetAnimals: ['COW', 'BUFFALO'],
     isFeatured: true,
@@ -270,11 +270,11 @@ export const PRODUCTS: SeedProduct[] = [
     image: '/images/utrimex.jpg',
     variants: ['500 ml. Bottle'],
     benefits: [
-      'गर्भाशय की सफाई में सहायक (बच्चेदानी में जमा गंदगी, पस और मलबा बाहर निकालने में मदद करता है)',
-      'संक्रमण से सुरक्षा (गर्भाशय में बैक्टीरिया संक्रमण को कम करता है और स्वच्छता बनाए रखता है)',
-      'प्लेसेंटा निकालने में सहायक (रुकी हुई प्लेसेंटा को निकालने में सहायक, पशु को राहत देता है)',
-      'दूध उत्पादन में वृद्धि (गर्भाशय स्वस्थ रहने से पशु जल्दी हीट में आता है और दूध उत्पादन में सुधार होता है)',
-      'हर्बल एवं सुरक्षित (प्राकृतिक जड़ी-बूटियों से बना, बिना किसी साइड इफेक्ट के सुरक्षित एवं प्रभावी)'
+      'Supports natural cleansing and expulsion of lochial discharge post-calving',
+      'Helps maintain uterine hygiene and protects against postpartum infections',
+      'Aids timely expulsion of retained placenta (ROP) comfortably',
+      'Promotes uterine involution for timely estrus cycles & higher conception rates',
+      '100% herbal non-hormonal formula — safe for lactating dairy animals'
     ],
     ingredients: [
       { name: 'Aloes Extract', quantity: '1,500 mg' },
@@ -291,7 +291,7 @@ export const PRODUCTS: SeedProduct[] = [
     slug: 'milkymex-ds-mineral-mixture',
     sku: 'AMX-MLK-DS-06',
     category: 'Mineral Mixtures',
-    summary: 'संतुलित पोषण, स्वस्थ पशु, अधिक दूध, अधिक लाभ! Premium Chelated Minerals, Vitamins & Probiotics Powder.',
+    summary: 'Balanced Livestock Nutrition for Higher Milk Yield & Profitability — Premium Chelated Minerals, Vitamins & Probiotics.',
     description: 'MILKYMEX-DS™ is a high-grade premium chelated mineral mixture powder enriched with essential minerals, vitamins, and probiotics. Specially formulated for cows, buffaloes, goats, sheep, and poultry to increase milk yield, fat percentage, bone strength, fertility, and immunity.',
     targetAnimals: ['COW', 'BUFFALO', 'GOAT', 'SHEEP', 'POULTRY'],
     isFeatured: true,
@@ -299,12 +299,12 @@ export const PRODUCTS: SeedProduct[] = [
     image: '/images/milkymex-ds.jpg',
     variants: ['1 kg Pack', '5 kg Bucket', '10 kg Bucket', '25 kg Pack / Bucket'],
     benefits: [
-      'दूध उत्पादन में वृद्धि (दूध की मात्रा और गुणवत्ता दोनों को बेहतर बनाता है)',
-      'मजबूत हड्डियाँ (कैल्शियम, फॉस्फोरस और विटामिन D3 से हड्डियाँ मजबूत)',
-      'रोग प्रतिरोधक क्षमता बढ़ाए (सूक्ष्म पोषक तत्व इम्युनिटी बढ़ाते हैं, बीमारी से बचाव)',
-      'बेहतर वृद्धि एवं विकास (विटामिन, मिनरल्स और प्रीबायोटिक्स से तेजी से ग्रोथ)',
-      'फर्टिलिटी एवं रिप्रोडक्शन में सुधार (हीट में सुधार, कंसीव रेट बढ़ाता है)',
-      'बेहतर पाचन और पोषक तत्वों का अवशोषण (प्रीबायोटिक्स पाचन सुधारते हैं)'
+      'Enhances daily milk yield along with fat and SNF percentage',
+      'Builds stronger bones, hooves & skeletal frame with balanced Calcium & Vitamin D3',
+      'Boosts disease resistance and udder immunity with chelated trace minerals',
+      'Supports healthy calf growth and peak genetic productivity',
+      'Improves fertility, estrus cycle regularity & conception rate',
+      'Improves gut digestion and mineral bioavailability via live probiotics'
     ],
     ingredients: [
       { name: 'Chelated Minerals (Cu, Zn, Mn, Fe, Co, I)', quantity: 'Organic Bio-available' },
@@ -408,7 +408,7 @@ export const TESTIMONIALS = [
     farmerName: 'Dnyaneshwar Shinde',
     location: 'Kopargaon, Maharashtra',
     animalType: 'Dairy Farmer (25 Buffaloes)',
-    comment: 'CALCIMEX GEL ADVANCE दिला आणि ५ तासात म्हैस उभी राहिली! Milk fat सुध्दा ६.५% वरून ७.४% झाला. खूप भारी प्रॉडक्ट आहे.',
+    comment: 'After administering CALCIMEX GEL ADVANCE post-calving, our buffalo recovered rapidly within hours without any hypocalcemia weakness. Milk yield and fat percentage remained consistently strong.',
     rating: 5
   },
   {
@@ -416,7 +416,7 @@ export const TESTIMONIALS = [
     farmerName: 'Balasaheb Patil',
     location: 'Sangamner, Maharashtra',
     animalType: 'Dairy Farm Owner (40 Cows)',
-    comment: 'MILKYMEX-DS पावडर रोज ५० ग्रॅम दिल्यापासून गाईंच्या दुधात दररोज १.५ ते २ लिटर वाढ झाली आहे आणि फर्टिलिटी सुध्दा एकदम मस्त आहे.',
+    comment: 'Feeding 50g of MILKYMEX-DS daily helped improve milk output by 1.5 to 2 litres per cow alongside healthier estrus cycles and conception rates across our herd.',
     rating: 5
   },
   {
@@ -424,7 +424,7 @@ export const TESTIMONIALS = [
     farmerName: 'Sachin Deshmukh',
     location: 'Kolhapur, Maharashtra',
     animalType: 'Goat & Sheep Breeder (80 Goats)',
-    comment: 'ANIMEX LIV लिव्हर टॉनिक आणि RUMEN MEX मुळे शेळ्यांची भूक वाढली आणि पचन एकदम चांगले राहते. वजन झपाट्याने वाढते.',
+    comment: 'Using ANIMEX LIV liver tonic together with RUMEN MEX noticeably improved feed intake, digestion, and weight gain in our goat and sheep unit.',
     rating: 5
   }
 ];
@@ -432,8 +432,8 @@ export const TESTIMONIALS = [
 export const FAQS = [
   {
     id: 'faq-1',
-    question: 'Animex Animal Healthcare Pvt. Ltd. ची अधिकृत कॉर्पोरेट नोंदणी (CIN) माहिती काय आहे?',
-    answer: 'ANIMEX ANIMAL HEALTH CARE PRIVATE LIMITED ही ROC Pune (महाराष्ट्र) अंतर्गत नोंदणीकृत कंपनी आहे. CIN: U46497PN2026PTC256177. कंपनी संचालक श्री. प्रिक हरीदास रहाणे आणि श्री. करण विजय रहाणे आहेत.',
+    question: 'What are the corporate registration (CIN) details of Animex Animal Health Care Pvt. Ltd.?',
+    answer: 'ANIMEX ANIMAL HEALTH CARE PRIVATE LIMITED is incorporated under the Registrar of Companies (ROC Pune), Maharashtra (CIN: U46497PN2026PTC256177), led by Directors Mr. Pratik Haridas Rahane and Mr. Karan Vijay Rahane.',
     category: 'Corporate'
   }
 ];

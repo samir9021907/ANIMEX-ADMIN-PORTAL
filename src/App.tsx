@@ -45,17 +45,30 @@ import {
   Upload,
   Image as ImageIcon,
   Camera,
-  FileText
+  FileText,
+  Star,
+  Video
 } from 'lucide-react';
-import { Product, Dealer, Enquiry, AnimalType, Disease, Blog, Quotation, QuotationStatus, PortalAccessUser } from './types';
+import { Product, Dealer, Enquiry, AnimalType, Disease, Blog, Quotation, QuotationStatus, PortalAccessUser, ProductReview } from './types';
 import { QuotationManager, QuotationPrefillSeed } from './components/QuotationManager';
 import { QuotationPreviewModal } from './components/QuotationPreviewModal';
 import { PRODUCTS, DEALERS, DISEASES, BLOGS, COMPANY_DETAILS } from './data/seedData';
 import { 
+  loginAdminApi,
+  fetchCurrentAdminApi,
+  fetchPortalUsersApi,
+  createPortalUserApi,
+  updatePortalUserApi,
+  deletePortalUserApi,
+  getAuthToken,
+  setAuthToken,
   getProducts, 
   createProductApi, 
   updateProductApi, 
-  deleteProductApi, 
+  deleteProductApi,
+  getReviewsApi,
+  updateReviewApi,
+  deleteReviewApi,
   getDealers, 
   registerDealerApi,
   updateDealerApi,
@@ -72,7 +85,14 @@ import {
   createBlogApi,
   updateBlogApi,
   deleteBlogApi,
+  getCompanySettingsApi,
+  updateCompanySettingsApi,
+  getQuotationsApi,
+  saveQuotationApi,
+  updateQuotationStatusApi,
+  deleteQuotationApi,
   getWebsiteViewsApi,
+  getBackendHealthApi,
   SiteVisitStats,
   broadcastLiveUpdate,
   API_BASE_URL 
@@ -96,18 +116,10 @@ export const App: React.FC = () => {
   ];
 
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
-    return localStorage.getItem('animex_admin_auth') === 'true';
+    return localStorage.getItem('animex_admin_auth') === 'true' && Boolean(getAuthToken());
   });
-  const [portalUsers, setPortalUsers] = useState<PortalAccessUser[]>(() => {
-    try {
-      const saved = localStorage.getItem('animex_portal_users');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch {}
-    return [];
-  });
+  const [portalUsers, setPortalUsers] = useState<PortalAccessUser[]>([]);
+  const [reviews, setReviews] = useState<ProductReview[]>([]);
   const [currentPortalSession, setCurrentPortalSession] = useState<{
     name: string;
     role: string;
@@ -123,6 +135,7 @@ export const App: React.FC = () => {
   const [newAccessForm, setNewAccessForm] = useState({
     name: '',
     email: '',
+    phone: '',
     password: '',
     role: 'Sales & Quotation Staff',
     allowedTabs: ['overview', 'products', 'dealers', 'enquiries', 'quotations'] as string[],
@@ -338,20 +351,166 @@ export const App: React.FC = () => {
     return defaults;
   });
 
-  const [companySettings, setCompanySettings] = useState(() => {
+  const [companySettings, setCompanySettings] = useState<{
+    tollFree: string;
+    phone: string;
+    email: string;
+    gstin: string;
+    signatoryName: string;
+    signatoryDesignation: string;
+    address: string;
+    announcement: string;
+    companyVideoUrl: string;
+    companyVideoTitle: string;
+    companyVideos: {
+      id: string;
+      title: string;
+      caption: string;
+      badge: string;
+      url: string;
+      poster?: string;
+    }[];
+    socialLinks: {
+      googleMapsUrl: string;
+      instagram: string;
+      facebook: string;
+      youtube: string;
+    };
+    aboutGallery: {
+      id: string;
+      title: string;
+      caption: string;
+      badge: string;
+      image: string;
+    }[];
+  }>(() => {
     const defaults = {
-      tollFree: '1800-123-4567',
+      tollFree: '+91 8999323908',
       phone: '+91 8999323908',
       email: 'animexanimalhealthcare@gmail.com',
       gstin: '',
       signatoryName: 'Karan Vijay Rahane',
       signatoryDesignation: 'Director — Sales & Supply',
       address: '0208/RVN Havaldar Mala, Bahadurpur, Kopargaon Jawalke, Dist. Ahmednagar - 423605, Maharashtra, India',
-      announcement: 'Special Veterinary Monsoon Formulations Now Available Across Maharashtra & Pan-India!'
+      announcement: 'GMP & ISO 9001:2015 Veterinary Formulations — Direct Supply Across Maharashtra & Pan-India!',
+      companyVideoUrl: '/videos/animex-company-showcase.mp4',
+      companyVideoTitle: 'Inside ANIMEX: Quality Labs, Formulations & Farm Walkthroughs',
+      companyVideos: [
+        {
+          id: 'vid-1',
+          title: 'Dairy Herd Vitality & CALCIMEX-GOLD Nutrition',
+          caption: 'Supporting lactating dairy cows & buffaloes with liquid calcium and bio-available phosphorus.',
+          badge: 'Dairy Yield',
+          url: '/videos/animex-company-showcase.mp4',
+          poster: '/images/calcimex-gold.jpg',
+        },
+        {
+          id: 'vid-2',
+          title: 'Liquid Tonic & Hepatic Bio-Assay Verification',
+          caption: 'Controlled formulation consistency checks for oral calcium, liver tonics & herbal solutions.',
+          badge: 'Quality Lab',
+          url: '/videos/liquid-formulation-assay.mp4',
+          poster: '/images/gallery/liquid-assay.jpg',
+        },
+        {
+          id: 'vid-3',
+          title: 'Microscopic Screening & GMP Batch Control',
+          caption: 'Raw material purity screening and chelated mineral ratio verification before bottling.',
+          badge: 'GMP Standards',
+          url: '/videos/quality-control-lab.mp4',
+          poster: '/images/gallery/lab-assay.jpg',
+        },
+        {
+          id: 'vid-4',
+          title: 'Pasture Herd Management & Chelated Minerals',
+          caption: 'Improving daily milk FAT, SNF, reproductive regularity and immunity with MILKYMEX-DS.',
+          badge: 'Farm Advisory',
+          url: '/videos/dairy-cow-nutrition.mp4',
+          poster: '/images/gallery/dairy-herd.jpg',
+        },
+        {
+          id: 'vid-5',
+          title: 'Dairy Barn Metabolic & Post-Calving Care',
+          caption: 'Preventing hypocalcemia (Milk Fever) and supporting rapid post-partum lactation recovery.',
+          badge: 'Clinical Care',
+          url: '/videos/cattle-farm-herd.mp4',
+          poster: '/images/gallery/dairy-cattle.jpg',
+        },
+        {
+          id: 'vid-6',
+          title: 'Goat & Sheep Rumen Health & Growth Support',
+          caption: 'Enhancing appetite, digestion and healthy weight gain across small ruminant farms.',
+          badge: 'Goat & Sheep',
+          url: '/videos/goat-sheep-health.mp4',
+          poster: '/images/gallery/goat-farm.jpg',
+        },
+      ],
+      socialLinks: {
+        googleMapsUrl: 'https://www.google.com/maps/search/?api=1&query=Bahadurpur+Kopargaon+Ahmednagar+Maharashtra+423605',
+        instagram: 'https://www.instagram.com/animexanimalhealthcare',
+        facebook: 'https://www.facebook.com/animexanimalhealthcare',
+        youtube: 'https://www.youtube.com/@animexanimalhealthcare',
+      },
+      aboutGallery: [
+        {
+          id: 'gal-1',
+          title: 'Flagship Veterinary Formulations — Kopargaon',
+          caption: 'Standardized liquid calcium, oral gel, liver tonics & chelated mineral packs.',
+          badge: 'Product Line',
+          image: '/images/calcimex-gold.jpg',
+        },
+        {
+          id: 'gal-2',
+          title: 'Microscopic Screening & GMP Control',
+          caption: 'Hygienic ingredient testing and sealed batch-coded veterinary production.',
+          badge: 'Manufacturing',
+          image: '/images/gallery/manufacturing-lab.jpg',
+        },
+        {
+          id: 'gal-3',
+          title: 'Quality Control & Bio-Assay Lab',
+          caption: 'Liquid potency, trace mineral chelation, and shelf-stability verification.',
+          badge: 'Quality Lab',
+          image: '/images/gallery/lab-assay.jpg',
+        },
+        {
+          id: 'gal-4',
+          title: 'Maharashtra Dairy Field Advisory',
+          caption: 'Direct farm visits & pasture dairy nutrition guidance across Maharashtra.',
+          badge: 'Field Support',
+          image: '/images/gallery/dairy-herd.jpg',
+        },
+        {
+          id: 'gal-5',
+          title: 'High-Yield Herd Nutrition Trials',
+          caption: 'Field monitoring for milk FAT, SNF, post-calving strength & conception rates.',
+          badge: 'Field Trials',
+          image: '/images/gallery/dairy-cattle.jpg',
+        },
+        {
+          id: 'gal-6',
+          title: 'Regional Stockist & Cold-Dry Dispatch',
+          caption: 'Inventory-checked storage and rapid 2–5 day distributor fulfillment across India.',
+          badge: 'Logistics Hub',
+          image: '/images/gallery/warehouse-dispatch.jpg',
+        },
+      ],
     };
     try {
       const saved = localStorage.getItem('animex_company_info');
-      if (saved) return { ...defaults, ...JSON.parse(saved) };
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return {
+          ...defaults,
+          ...parsed,
+          socialLinks: { ...defaults.socialLinks, ...(parsed.socialLinks || {}) },
+          companyVideos:
+            Array.isArray(parsed.companyVideos) && parsed.companyVideos.length > 0
+              ? parsed.companyVideos
+              : defaults.companyVideos,
+          aboutGallery: Array.isArray(parsed.aboutGallery) && parsed.aboutGallery.length > 0 ? parsed.aboutGallery : defaults.aboutGallery,
+        };
+      }
     } catch {}
     return defaults;
   });
@@ -366,6 +525,7 @@ export const App: React.FC = () => {
   // Modals States
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [backendHealth, setBackendHealth] = useState<{ dbConnected: boolean; database: string } | null>(null);
   const [productForm, setProductForm] = useState({
     title: '',
     sku: '',
@@ -373,6 +533,8 @@ export const App: React.FC = () => {
     summary: '',
     description: '',
     dosage: '',
+    mrp: '',
+    storageInfo: '',
     image: '',
     targetAnimals: ['COW', 'BUFFALO'] as AnimalType[],
     variants: [] as string[],
@@ -497,6 +659,21 @@ export const App: React.FC = () => {
     }
   };
 
+  const handleAboutGalleryFile = async (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const { dataUrl, kb } = await compressUploadImage(file);
+      setCompanySettings(prev => ({
+        ...prev,
+        aboutGallery: prev.aboutGallery.map((g, i) => (i === index ? { ...g, image: dataUrl } : g)),
+      }));
+      showToast(`Gallery photo #${index + 1} compressed to ${kb} KB & ready to save!`);
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to compress gallery photo.', 'error');
+    }
+  };
+
   // Toast & Live Sync System
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
@@ -536,15 +713,32 @@ export const App: React.FC = () => {
     setTimeout(() => setToast(null), 3500);
   };
 
-  // Live DB Fetch on Load + Throttled Focus Sync (avoid aggressive polling to save DB bandwidth)
+  // Live DB Fetch on Load + Session Token Validation
   useEffect(() => {
     if (!isAuthenticated) return;
+
+    fetchCurrentAdminApi().then((res) => {
+      if (res && res.status === 401) {
+        handleLogout();
+        return;
+      }
+      if (res?.data) {
+        const nextSession = {
+          name: res.data.name,
+          role: res.data.role || 'Portal Staff',
+          isOwner: Boolean(res.data.isOwner || res.data.allowedTabs?.includes('ALL')),
+          allowedTabs: Array.isArray(res.data.allowedTabs) ? res.data.allowedTabs : ['overview'],
+        };
+        setCurrentPortalSession(nextSession);
+        localStorage.setItem('animex_portal_session', JSON.stringify(nextSession));
+      }
+    });
+
     loadLiveData(true);
 
     const onFocus = () => loadLiveData(false);
     window.addEventListener('focus', onFocus);
 
-    // Refresh lightweight website view counter every 45s while tab is visible
     const viewsTimer = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
         getWebsiteViewsApi(false).then(stats => {
@@ -565,17 +759,53 @@ export const App: React.FC = () => {
     lastSyncRef.current = now;
     setIsSyncing(true);
     try {
-      const [prodsData, dealersData, enqsData, diseasesData, blogsData, viewsData] = await Promise.all([
+      const [
+        prodsData,
+        dealersData,
+        enqsData,
+        diseasesData,
+        blogsData,
+        viewsData,
+        companyData,
+        quotesData,
+        reviewsData,
+        usersData,
+        healthData,
+      ] = await Promise.all([
         getProducts(),
         getDealers(),
         getEnquiries(),
         getDiseases(),
         getBlogs(),
-        getWebsiteViewsApi(force)
+        getWebsiteViewsApi(force),
+        getCompanySettingsApi(),
+        hasTabAccess('quotations') ? getQuotationsApi() : Promise.resolve(null),
+        hasTabAccess('products') ? getReviewsApi() : Promise.resolve(null),
+        currentPortalSession.isOwner ? fetchPortalUsersApi() : Promise.resolve(null),
+        getBackendHealthApi(),
       ]);
+      if (healthData) setBackendHealth(healthData);
       if (viewsData) setSiteViews(viewsData);
       if (prodsData && Array.isArray(prodsData) && prodsData.length > 0) setProducts(prodsData);
       if (dealersData && Array.isArray(dealersData) && dealersData.length > 0) setDealers(dealersData);
+      if (companyData) {
+        setCompanySettings(prev => ({
+          ...prev,
+          ...companyData,
+          socialLinks: { ...prev.socialLinks, ...(companyData.socialLinks || {}) },
+          companyVideos:
+            Array.isArray(companyData.companyVideos) && companyData.companyVideos.length > 0
+              ? companyData.companyVideos
+              : prev.companyVideos,
+          aboutGallery:
+            Array.isArray(companyData.aboutGallery) && companyData.aboutGallery.length > 0
+              ? companyData.aboutGallery
+              : prev.aboutGallery,
+        }));
+      }
+      if (Array.isArray(quotesData) && quotesData.length > 0) setQuotations(quotesData);
+      if (Array.isArray(reviewsData)) setReviews(reviewsData);
+      if (Array.isArray(usersData)) setPortalUsers(usersData);
       if (enqsData && Array.isArray(enqsData) && enqsData.length > 0) {
         const realEnquiries = enqsData.filter((e: any) => e.message !== 'FOOTER_NEWSLETTER_SUBSCRIPTION');
         const liveLeads = enqsData
@@ -610,78 +840,56 @@ export const App: React.FC = () => {
     }
   };
 
-  // Login Handler (supports Owner & configured Staff Portal Access users)
-  const handleLogin = (e: React.FormEvent) => {
+  // Real Backend JWT Login Handler (supports Owner & Staff via Email, Username, or Mobile)
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError('');
     setLoginLoading(true);
-
-    setTimeout(() => {
-      const email = loginEmail.trim().toLowerCase();
-      const pwd = loginPassword.trim();
-
-      if (
-        (email === 'admin@animexhealth.com' || email === 'owner@animexhealth.com' || email === 'admin') &&
-        (pwd === 'admin123' || pwd === 'animex2026')
-      ) {
-        const ownerSession = {
-          name: 'Karan Rahane & Pratik Rahane',
-          role: 'Owner Enterprise',
-          isOwner: true,
-          allowedTabs: ['ALL'],
-        };
-        setCurrentPortalSession(ownerSession);
-        localStorage.setItem('animex_admin_auth', 'true');
-        localStorage.setItem('animex_portal_session', JSON.stringify(ownerSession));
-        setIsAuthenticated(true);
-        showToast('Welcome Karan Rahane & Pratik Rahane! Full Owner Portal access unlocked.');
-      } else {
-        const matchedStaff = portalUsers.find(
-          (u) =>
-            u.active &&
-            (u.email.trim().toLowerCase() === email || u.name.trim().toLowerCase() === email) &&
-            u.password === pwd
-        );
-        if (matchedStaff) {
-          const staffSession = {
-            name: matchedStaff.name,
-            role: matchedStaff.role || 'Portal Staff',
-            isOwner: matchedStaff.allowedTabs.includes('ALL'),
-            allowedTabs: matchedStaff.allowedTabs.length > 0 ? matchedStaff.allowedTabs : ['overview', 'quotations'],
-          };
-          setCurrentPortalSession(staffSession);
-          localStorage.setItem('animex_admin_auth', 'true');
-          localStorage.setItem('animex_portal_session', JSON.stringify(staffSession));
-          const firstTab = (staffSession.allowedTabs.includes('ALL')
-            ? 'overview'
-            : staffSession.allowedTabs[0] || 'overview') as NavTab;
-          setActiveNav(firstTab);
-          setIsAuthenticated(true);
-          showToast(`Welcome ${matchedStaff.name} (${staffSession.role})!`);
-        } else {
-          setLoginError('Invalid credentials or access disabled. Please contact Portal Administrator.');
-        }
+    try {
+      const res = await loginAdminApi(loginEmail.trim(), loginPassword.trim());
+      if (!res) {
+        setLoginError('Cannot reach backend server. Ensure API server is running.');
+        return;
       }
+      if (!res.success || !res.token || !res.user) {
+        setLoginError(res.message || 'Invalid credentials or access disabled. Please contact Portal Administrator.');
+        return;
+      }
+
+      const user = res.user;
+      const sessionObj = {
+        name: user.name,
+        role: user.role || 'Portal Staff',
+        isOwner: Boolean(user.isOwner || user.allowedTabs?.includes('ALL')),
+        allowedTabs: Array.isArray(user.allowedTabs) && user.allowedTabs.length > 0 ? user.allowedTabs : ['overview'],
+      };
+
+      setAuthToken(res.token);
+      setCurrentPortalSession(sessionObj);
+      localStorage.setItem('animex_admin_auth', 'true');
+      localStorage.setItem('animex_portal_session', JSON.stringify(sessionObj));
+      const firstTab = (sessionObj.allowedTabs.includes('ALL')
+        ? 'overview'
+        : sessionObj.allowedTabs[0] || 'overview') as NavTab;
+      setActiveNav(firstTab);
+      setIsAuthenticated(true);
+      setLoginPassword('');
+      showToast(`Welcome ${sessionObj.name} (${sessionObj.role})!`);
+    } finally {
       setLoginLoading(false);
-    }, 400);
+    }
   };
 
   // Logout Handler
   const handleLogout = () => {
     setIsAuthenticated(false);
+    setAuthToken('');
     localStorage.removeItem('animex_admin_auth');
     localStorage.removeItem('animex_portal_session');
   };
 
-  // Portal Access CRUD (Owner Only)
-  const savePortalUsers = (nextUsers: PortalAccessUser[]) => {
-    setPortalUsers(nextUsers);
-    try {
-      localStorage.setItem('animex_portal_users', JSON.stringify(nextUsers));
-    } catch {}
-  };
-
-  const handleAddPortalUser = (e: React.FormEvent) => {
+  // Portal Access CRUD (Owner Only - Saved in Backend / Neon DB)
+  const handleAddPortalUser = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newAccessForm.name.trim() || !newAccessForm.email.trim() || newAccessForm.password.trim().length < 4) {
       showToast('Enter Name, Email/Username, and Password (min 4 chars).', 'error');
@@ -691,42 +899,42 @@ export const App: React.FC = () => {
       showToast('Select at least one portal section for access.', 'error');
       return;
     }
-    const exists = portalUsers.some(
-      (u) => u.email.trim().toLowerCase() === newAccessForm.email.trim().toLowerCase()
-    );
-    if (exists) {
-      showToast('A portal user with this email/username already exists.', 'error');
-      return;
-    }
-    const created: PortalAccessUser = {
-      id: `usr-${Date.now()}`,
+    const res = await createPortalUserApi({
       name: newAccessForm.name.trim(),
       email: newAccessForm.email.trim(),
+      phone: newAccessForm.phone.trim(),
       password: newAccessForm.password.trim(),
       role: newAccessForm.role.trim() || 'Portal Staff',
       allowedTabs: [...newAccessForm.allowedTabs],
-      active: true,
-      createdAt: new Date().toISOString().split('T')[0],
-    };
-    savePortalUsers([created, ...portalUsers]);
+    });
+    if (!res || res.success === false || !res.data) {
+      showToast(res?.message || 'Could not create portal user in database.', 'error');
+      return;
+    }
+    setPortalUsers(prev => [res.data, ...prev]);
     setNewAccessForm({
       name: '',
       email: '',
+      phone: '',
       password: '',
       role: 'Sales & Quotation Staff',
       allowedTabs: ['overview', 'products', 'dealers', 'enquiries', 'quotations'],
     });
-    showToast(`Portal access granted to ${created.name}!`);
+    showToast(`Portal access granted to ${res.data.name}!`);
   };
 
-  const togglePortalUserTab = (userId: string, tabId: string) => {
-    const next = portalUsers.map((u) => {
-      if (u.id !== userId) return u;
-      const has = u.allowedTabs.includes(tabId);
-      const nextTabs = has ? u.allowedTabs.filter((t) => t !== tabId) : [...u.allowedTabs, tabId];
-      return { ...u, allowedTabs: nextTabs.length > 0 ? nextTabs : ['overview'] };
-    });
-    savePortalUsers(next);
+  const togglePortalUserTab = async (userId: string, tabId: string) => {
+    const target = portalUsers.find(u => u.id === userId);
+    if (!target) return;
+    const has = target.allowedTabs.includes(tabId);
+    const nextTabs = has ? target.allowedTabs.filter(t => t !== tabId) : [...target.allowedTabs, tabId];
+    const resolvedTabs = nextTabs.length > 0 ? nextTabs : ['overview'];
+    const res = await updatePortalUserApi(userId, { allowedTabs: resolvedTabs });
+    if (!res || res.success === false) {
+      showToast(res?.message || 'Failed to update permissions.', 'error');
+      return;
+    }
+    setPortalUsers(prev => prev.map(u => (u.id === userId ? { ...u, allowedTabs: resolvedTabs } : u)));
     showToast('Portal section permissions updated!');
   };
 
@@ -744,6 +952,8 @@ export const App: React.FC = () => {
         summary: prod.summary || '',
         description: prod.description || '',
         dosage: prod.dosage || '',
+        mrp: prod.mrp || '',
+        storageInfo: prod.storageInfo || '',
         image: prod.image || '',
         targetAnimals: prod.targetAnimals || ['COW'],
         variants: Array.isArray(prod.variants) ? [...prod.variants] : [],
@@ -770,6 +980,8 @@ export const App: React.FC = () => {
         summary: '',
         description: '',
         dosage: '',
+        mrp: '',
+        storageInfo: '',
         image: '',
         targetAnimals: ['COW', 'BUFFALO'],
         variants: [],
@@ -809,6 +1021,8 @@ export const App: React.FC = () => {
       summary: productForm.summary.trim(),
       description: productForm.description.trim() || productForm.summary.trim(),
       dosage: productForm.dosage.trim() || 'As directed by Veterinarian.',
+      mrp: productForm.mrp.trim() || undefined,
+      storageInfo: productForm.storageInfo.trim() || undefined,
       image: productForm.image.trim(),
       targetAnimals: productForm.targetAnimals,
       variants: cleanedVariants.length > 0 ? cleanedVariants : ['1 Litre Bottle', '5 Litre Can'],
@@ -856,11 +1070,15 @@ export const App: React.FC = () => {
   };
 
   const handleDeleteProduct = async (id: string, title: string) => {
-    if (window.confirm(`Are you sure you want to delete formulation "${title}" from Neon DB? This will remove it from the live website.`)) {
+    if (window.confirm(`Are you sure you want to delete formulation "${title}" from database? This will remove it from the live website.`)) {
+      const apiRes = await deleteProductApi(id);
+      if (!apiRes || apiRes.success === false) {
+        showToast(apiRes?.message || 'Failed to delete formulation from database. Please try again.', 'error');
+        return;
+      }
       const nextList = products.filter(p => p.id !== id);
       setProducts(nextList);
       broadcastLiveUpdate('animex_live_products', nextList);
-      await deleteProductApi(id);
       showToast(`"${title}" deleted from database and website.`, 'error');
     }
   };
@@ -1086,7 +1304,7 @@ export const App: React.FC = () => {
   // ==========================================
   // QUOTATION PDF CRUD & INQUIRY SHORTCUT
   // ==========================================
-  const handleSaveQuotation = (quote: Quotation, isEdit?: boolean) => {
+  const handleSaveQuotation = async (quote: Quotation, isEdit?: boolean) => {
     setQuotations(prev => {
       const next = [quote, ...prev.filter(q => q.id !== quote.id)];
       try {
@@ -1094,10 +1312,11 @@ export const App: React.FC = () => {
       } catch {}
       return next;
     });
-    showToast(isEdit ? `Quotation ${quote.quotationNo} updated!` : `White Quotation ${quote.quotationNo} generated!`);
+    await saveQuotationApi(quote);
+    showToast(isEdit ? `Quotation ${quote.quotationNo} updated & saved!` : `Quotation ${quote.quotationNo} generated & saved!`);
   };
 
-  const handleUpdateQuotationStatus = (id: string, status: QuotationStatus) => {
+  const handleUpdateQuotationStatus = async (id: string, status: QuotationStatus) => {
     setQuotations(prev => {
       const next = prev.map(q => (q.id === id ? { ...q, status } : q));
       try {
@@ -1105,10 +1324,11 @@ export const App: React.FC = () => {
       } catch {}
       return next;
     });
+    await updateQuotationStatusApi(id, status);
     showToast(`Quotation status marked ${status}`);
   };
 
-  const handleDeleteQuotation = (id: string) => {
+  const handleDeleteQuotation = async (id: string) => {
     if (!window.confirm('Delete this saved quotation?')) return;
     setQuotations(prev => {
       const next = prev.filter(q => q.id !== id);
@@ -1117,6 +1337,7 @@ export const App: React.FC = () => {
       } catch {}
       return next;
     });
+    await deleteQuotationApi(id);
     showToast('Quotation deleted.', 'error');
   };
 
@@ -1483,12 +1704,14 @@ export const App: React.FC = () => {
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
               <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1.5">
-                Admin Username / Email
+                Admin Email / Username / Mobile
               </label>
               <input
                 type="text"
+                name="username"
+                autoComplete="username"
                 required
-                placeholder="Enter authorized admin email"
+                placeholder="Enter admin email or 10-digit mobile"
                 value={loginEmail}
                 onChange={e => setLoginEmail(e.target.value)}
                 className="w-full px-4 py-3 bg-slate-800/80 border border-slate-700 text-white rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 text-sm"
@@ -1502,8 +1725,10 @@ export const App: React.FC = () => {
               <div className="relative">
                 <input
                   type={showPassword ? 'text' : 'password'}
+                  name="password"
+                  autoComplete="current-password"
                   required
-                  placeholder="••••••••••••"
+                  placeholder="Enter your password"
                   value={loginPassword}
                   onChange={e => setLoginPassword(e.target.value)}
                   className="w-full px-4 py-3 bg-slate-800/80 border border-slate-700 text-white rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 text-sm pr-11"
@@ -1846,9 +2071,19 @@ export const App: React.FC = () => {
             </a>
 
             {/* Live Database Sync Status Indicator */}
-            <div className="hidden xl:flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs font-medium">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              <span>Neon DB: animex_animal_health</span>
+            <div className={`hidden xl:flex items-center gap-2 px-3.5 py-1.5 rounded-xl border text-xs font-medium ${
+              backendHealth?.dbConnected
+                ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-300'
+                : 'bg-amber-500/10 border-amber-500/20 text-amber-300'
+            }`}>
+              <span className={`w-2 h-2 rounded-full animate-pulse ${
+                backendHealth?.dbConnected ? 'bg-emerald-400' : 'bg-amber-400'
+              }`}></span>
+              <span>
+                {backendHealth
+                  ? (backendHealth.dbConnected ? 'PostgreSQL: Connected' : 'Local Store Fallback Active')
+                  : 'Checking Backend...'}
+              </span>
             </div>
 
             <button
@@ -2191,6 +2426,98 @@ export const App: React.FC = () => {
                     </tbody>
                   </table>
                 </div>
+              </div>
+
+              {/* Product Customer Reviews & Ratings Moderation */}
+              <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
+                      <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
+                      <span>Customer Reviews &amp; Ratings Moderation ({reviews.length})</span>
+                    </h3>
+                    <p className="text-[11px] text-slate-400">
+                      Approve, hide, mark verified, or remove farmer reviews shown on the public website.
+                    </p>
+                  </div>
+                </div>
+
+                {reviews.length === 0 ? (
+                  <p className="text-xs text-slate-500">No product reviews recorded yet.</p>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {reviews.map((rev) => {
+                      const prodTitle = products.find((p) => p.id === rev.productId)?.title || rev.productId;
+                      return (
+                        <div key={rev.id} className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2 text-xs">
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <div className="font-extrabold text-white">{rev.reviewerName} <span className="text-[10px] text-slate-400 font-normal">({rev.location})</span></div>
+                              <div className="text-[10px] text-sky-400 font-semibold">{prodTitle}</div>
+                            </div>
+                            <div className="flex items-center gap-1 text-amber-400 font-bold shrink-0">
+                              <Star className="w-3.5 h-3.5 fill-amber-400" />
+                              <span>{rev.rating}.0</span>
+                            </div>
+                          </div>
+                          <p className="text-[11px] text-slate-300 leading-relaxed">"{rev.comment}"</p>
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
+                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                              rev.status === 'APPROVED'
+                                ? 'bg-emerald-500/15 text-emerald-300'
+                                : 'bg-slate-800 text-slate-400'
+                            }`}>
+                              {rev.status} {rev.verified ? '• Verified' : ''}
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const nextStatus = rev.status === 'APPROVED' ? 'HIDDEN' : 'APPROVED';
+                                  const res = await updateReviewApi(rev.id, { status: nextStatus });
+                                  if (res?.success !== false) {
+                                    setReviews(prev => prev.map(r => r.id === rev.id ? { ...r, status: nextStatus } : r));
+                                    showToast(`Review marked ${nextStatus}.`);
+                                  }
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-200"
+                              >
+                                {rev.status === 'APPROVED' ? 'Hide' : 'Approve'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const res = await updateReviewApi(rev.id, { verified: !rev.verified });
+                                  if (res?.success !== false) {
+                                    setReviews(prev => prev.map(r => r.id === rev.id ? { ...r, verified: !rev.verified } : r));
+                                    showToast(rev.verified ? 'Verified badge removed.' : 'Marked as Verified Buyer!');
+                                  }
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-[10px] font-bold text-emerald-300"
+                              >
+                                {rev.verified ? 'Unverify' : 'Verify'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const res = await deleteReviewApi(rev.id);
+                                  if (res?.success !== false) {
+                                    setReviews(prev => prev.filter(r => r.id !== rev.id));
+                                    showToast('Review deleted.', 'error');
+                                  }
+                                }}
+                                className="p-1.5 rounded-lg bg-slate-800 hover:text-rose-400 text-slate-400"
+                                title="Delete Review"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -2821,13 +3148,381 @@ export const App: React.FC = () => {
 
                 <div className="pt-2">
                   <button
-                    onClick={() => {
+                    onClick={async () => {
                       localStorage.setItem('animex_company_info', JSON.stringify(companySettings));
-                      showToast('Company settings and hotline numbers saved successfully!');
+                      broadcastLiveUpdate('animex_company_info', companySettings);
+                      const res = await updateCompanySettingsApi(companySettings);
+                      if (res && res.success !== false) {
+                        showToast('Company settings, About Us media & social links synced live!');
+                      } else {
+                        showToast(res?.message || 'Saved locally, but backend sync failed.', 'error');
+                      }
                     }}
                     className="px-5 py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold transition-all shadow-lg shadow-orange-500/25"
                   >
-                    Save Changes & Broadcast to Website
+                    Save Changes &amp; Sync to Website
+                  </button>
+                </div>
+              </div>
+
+              {/* About Us Company Video, Gallery Photos & Social Links */}
+              <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-4">
+                  <div>
+                    <h3 className="text-lg font-extrabold text-white flex items-center gap-2">
+                      <Video className="w-5 h-5 text-sky-400" />
+                      <span>About Us Media (Video &amp; Photos) &amp; Social Links</span>
+                    </h3>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      Upload company facility/lab/farm photos, add your YouTube/MP4 company video, and update Instagram, Facebook &amp; YouTube footer links directly from here.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Company Videos Showcase Gallery (5-6 Videos) */}
+                <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-extrabold text-sky-300 uppercase tracking-wider">
+                        About Us Video Showcase ({companySettings.companyVideos?.length || 0} Videos Above Photo Gallery)
+                      </div>
+                      <p className="text-[11px] text-slate-400">
+                        Paste any YouTube watch/share link or MP4 video URL for each showcase video card.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCompanySettings(prev => ({
+                          ...prev,
+                          companyVideos: [
+                            ...(prev.companyVideos || []),
+                            {
+                              id: `vid-${Date.now()}`,
+                              title: 'New Product / Dairy Farm Video',
+                              caption: 'ANIMEX Veterinary Nutrition Demo',
+                              badge: 'Demo',
+                              url: '/videos/animex-company-showcase.mp4',
+                              poster: '/images/calcimex-gold.jpg',
+                            },
+                          ],
+                        }))
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-white shrink-0"
+                    >
+                      <Plus className="w-3.5 h-3.5 text-sky-400" />
+                      <span>Add Video Card</span>
+                    </button>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
+                      Video Section Heading
+                    </label>
+                    <input
+                      type="text"
+                      value={companySettings.companyVideoTitle || ''}
+                      onChange={e => setCompanySettings({ ...companySettings, companyVideoTitle: e.target.value })}
+                      placeholder="Inside ANIMEX: Quality Labs, Formulations & Farm Walkthroughs"
+                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {(companySettings.companyVideos || []).map((vid, idx) => (
+                      <div key={vid.id} className="p-3.5 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-extrabold text-sky-400 uppercase">Video #{idx + 1}</span>
+                          {(companySettings.companyVideos?.length || 0) > 1 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setCompanySettings(prev => ({
+                                  ...prev,
+                                  companyVideos: prev.companyVideos.filter((_, i) => i !== idx),
+                                }))
+                              }
+                              className="p-1 rounded-lg bg-slate-800 hover:text-rose-400 text-slate-400"
+                              title="Remove Video"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <input
+                            type="text"
+                            value={vid.badge}
+                            onChange={e =>
+                              setCompanySettings(prev => ({
+                                ...prev,
+                                companyVideos: prev.companyVideos.map((v, i) => (i === idx ? { ...v, badge: e.target.value } : v)),
+                              }))
+                            }
+                            placeholder="Badge (e.g. Quality Lab)"
+                            className="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-white"
+                          />
+                          <input
+                            type="text"
+                            value={vid.title}
+                            onChange={e =>
+                              setCompanySettings(prev => ({
+                                ...prev,
+                                companyVideos: prev.companyVideos.map((v, i) => (i === idx ? { ...v, title: e.target.value } : v)),
+                              }))
+                            }
+                            placeholder="Video Title"
+                            className="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-white"
+                          />
+                        </div>
+                        <input
+                          type="text"
+                          value={vid.caption}
+                          onChange={e =>
+                            setCompanySettings(prev => ({
+                              ...prev,
+                              companyVideos: prev.companyVideos.map((v, i) => (i === idx ? { ...v, caption: e.target.value } : v)),
+                            }))
+                          }
+                          placeholder="Short description"
+                          className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-white"
+                        />
+                        <input
+                          type="text"
+                          value={vid.url}
+                          onChange={e =>
+                            setCompanySettings(prev => ({
+                              ...prev,
+                              companyVideos: prev.companyVideos.map((v, i) => (i === idx ? { ...v, url: e.target.value } : v)),
+                            }))
+                          }
+                          placeholder="YouTube URL or MP4 path (/videos/...)"
+                          className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[10px] font-mono text-slate-300"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Social Media & Maps Links */}
+                <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3">
+                  <div className="text-xs font-extrabold text-emerald-300 uppercase tracking-wider">
+                    Footer Social Media &amp; Maps Links
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Instagram Profile URL</label>
+                      <input
+                        type="url"
+                        value={companySettings.socialLinks?.instagram || ''}
+                        onChange={e =>
+                          setCompanySettings({
+                            ...companySettings,
+                            socialLinks: { ...companySettings.socialLinks, instagram: e.target.value },
+                          })
+                        }
+                        placeholder="https://www.instagram.com/yourpage"
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Facebook Page URL</label>
+                      <input
+                        type="url"
+                        value={companySettings.socialLinks?.facebook || ''}
+                        onChange={e =>
+                          setCompanySettings({
+                            ...companySettings,
+                            socialLinks: { ...companySettings.socialLinks, facebook: e.target.value },
+                          })
+                        }
+                        placeholder="https://www.facebook.com/yourpage"
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">YouTube Channel URL</label>
+                      <input
+                        type="url"
+                        value={companySettings.socialLinks?.youtube || ''}
+                        onChange={e =>
+                          setCompanySettings({
+                            ...companySettings,
+                            socialLinks: { ...companySettings.socialLinks, youtube: e.target.value },
+                          })
+                        }
+                        placeholder="https://www.youtube.com/@yourchannel"
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Google Maps Location URL</label>
+                      <input
+                        type="url"
+                        value={companySettings.socialLinks?.googleMapsUrl || ''}
+                        onChange={e =>
+                          setCompanySettings({
+                            ...companySettings,
+                            socialLinks: { ...companySettings.socialLinks, googleMapsUrl: e.target.value },
+                          })
+                        }
+                        placeholder="https://www.google.com/maps/..."
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* About Us Facility & Field Photo Gallery */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-extrabold text-amber-300 uppercase tracking-wider">
+                        About Us Photo Gallery ({companySettings.aboutGallery?.length || 0} Cards)
+                      </div>
+                      <p className="text-[11px] text-slate-400">
+                        Upload real office, plant, lab &amp; farm visit photos directly from your PC or paste image URLs.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCompanySettings(prev => ({
+                          ...prev,
+                          aboutGallery: [
+                            ...prev.aboutGallery,
+                            {
+                              id: `gal-${Date.now()}`,
+                              title: 'New Facility / Field Photo',
+                              caption: 'ANIMEX Animal Health Care Operations',
+                              badge: 'Facility',
+                              image: '/images/calcimex-gold.jpg',
+                            },
+                          ],
+                        }))
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-white shrink-0"
+                    >
+                      <Plus className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Add Photo Card</span>
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {(companySettings.aboutGallery || []).map((item, idx) => (
+                      <div key={item.id} className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3">
+                        <div className="flex items-start gap-3">
+                          <img
+                            src={item.image}
+                            alt={item.title}
+                            className="w-20 h-16 rounded-lg object-cover bg-slate-800 border border-slate-700 shrink-0"
+                          />
+                          <div className="flex-1 min-w-0 space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10px] font-extrabold text-slate-400 uppercase">
+                                Photo Card #{idx + 1}
+                              </span>
+                              {(companySettings.aboutGallery?.length || 0) > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setCompanySettings(prev => ({
+                                      ...prev,
+                                      aboutGallery: prev.aboutGallery.filter((_, i) => i !== idx),
+                                    }))
+                                  }
+                                  className="p-1 rounded-lg bg-slate-800 hover:text-rose-400 text-slate-400"
+                                  title="Remove Photo Card"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                            <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-[10px] font-bold text-sky-300 cursor-pointer">
+                              <Upload className="w-3 h-3" />
+                              <span>Upload Photo</span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                onChange={e => handleAboutGalleryFile(idx, e)}
+                                className="hidden"
+                              />
+                            </label>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <input
+                            type="text"
+                            value={item.badge}
+                            onChange={e =>
+                              setCompanySettings(prev => ({
+                                ...prev,
+                                aboutGallery: prev.aboutGallery.map((g, i) => (i === idx ? { ...g, badge: e.target.value } : g)),
+                              }))
+                            }
+                            placeholder="Badge (e.g. Head Office)"
+                            className="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-white"
+                          />
+                          <input
+                            type="text"
+                            value={item.title}
+                            onChange={e =>
+                              setCompanySettings(prev => ({
+                                ...prev,
+                                aboutGallery: prev.aboutGallery.map((g, i) => (i === idx ? { ...g, title: e.target.value } : g)),
+                              }))
+                            }
+                            placeholder="Card Title"
+                            className="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-white"
+                          />
+                        </div>
+
+                        <input
+                          type="text"
+                          value={item.caption}
+                          onChange={e =>
+                            setCompanySettings(prev => ({
+                              ...prev,
+                              aboutGallery: prev.aboutGallery.map((g, i) => (i === idx ? { ...g, caption: e.target.value } : g)),
+                            }))
+                          }
+                          placeholder="Short caption"
+                          className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-white"
+                        />
+
+                        <input
+                          type="text"
+                          value={item.image}
+                          onChange={e =>
+                            setCompanySettings(prev => ({
+                              ...prev,
+                              aboutGallery: prev.aboutGallery.map((g, i) => (i === idx ? { ...g, image: e.target.value } : g)),
+                            }))
+                          }
+                          placeholder="Or paste image URL (https://... or /images/...)"
+                          className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[10px] font-mono text-slate-300"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="pt-2">
+                  <button
+                    onClick={async () => {
+                      localStorage.setItem('animex_company_info', JSON.stringify(companySettings));
+                      broadcastLiveUpdate('animex_company_info', companySettings);
+                      const res = await updateCompanySettingsApi(companySettings);
+                      if (res && res.success !== false) {
+                        showToast('About Us media, social links & company settings synced live!');
+                      } else {
+                        showToast(res?.message || 'Saved locally, but backend sync failed.', 'error');
+                      }
+                    }}
+                    className="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all shadow-lg shadow-emerald-600/20"
+                  >
+                    Save &amp; Sync About Us Media &amp; Social Links
                   </button>
                 </div>
               </div>
@@ -2841,7 +3536,7 @@ export const App: React.FC = () => {
                       <span>Portal Access &amp; Team Permissions</span>
                     </h3>
                     <p className="text-xs text-slate-400 mt-0.5">
-                      Add staff or partner portal logins and control exact access to Quotations, Dealers, Inquiries &amp; Products.
+                      Add staff or partner portal logins (saved in backend DB) and control exact access to Quotations, Dealers, Inquiries &amp; Products.
                     </p>
                   </div>
                   <span className="text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 self-start">
@@ -2863,13 +3558,20 @@ export const App: React.FC = () => {
                     />
                     <input
                       type="text"
-                      placeholder="Login Username or Email *"
+                      placeholder="Login Email or Username *"
                       value={newAccessForm.email}
                       onChange={e => setNewAccessForm({ ...newAccessForm, email: e.target.value })}
                       className="px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs"
                     />
                     <input
-                      type="text"
+                      type="tel"
+                      placeholder="10-Digit Mobile (Optional, also works for login)"
+                      value={newAccessForm.phone}
+                      onChange={e => setNewAccessForm({ ...newAccessForm, phone: e.target.value.replace(/\D/g, '').slice(0, 10) })}
+                      className="px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs font-mono"
+                    />
+                    <input
+                      type="password"
                       placeholder="Login Password (min 4 chars) *"
                       value={newAccessForm.password}
                       onChange={e => setNewAccessForm({ ...newAccessForm, password: e.target.value })}
@@ -2880,7 +3582,7 @@ export const App: React.FC = () => {
                       placeholder="Role Title (e.g. Sales & Quotation Desk)"
                       value={newAccessForm.role}
                       onChange={e => setNewAccessForm({ ...newAccessForm, role: e.target.value })}
-                      className="px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs"
+                      className="sm:col-span-2 px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs"
                     />
                   </div>
 
@@ -2958,7 +3660,7 @@ export const App: React.FC = () => {
                     </span>
                   </div>
 
-                  {portalUsers.map(u => (
+                  {portalUsers.filter(u => !u.isOwner).map(u => (
                     <div key={u.id} className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 space-y-3 text-xs">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
@@ -2969,15 +3671,20 @@ export const App: React.FC = () => {
                             </span>
                           </div>
                           <div className="text-[11px] text-slate-400 font-mono mt-0.5">
-                            Login: {u.email} | Pass: {u.password}
+                            Login: {u.email}{u.phone ? ` | Mobile: ${u.phone}` : ''} • Password Encrypted
                           </div>
                         </div>
 
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
-                            onClick={() => {
-                              savePortalUsers(portalUsers.map(x => (x.id === u.id ? { ...x, active: !x.active } : x)));
+                            onClick={async () => {
+                              const res = await updatePortalUserApi(u.id, { active: !u.active });
+                              if (res?.success === false) {
+                                showToast(res?.message || 'Could not update status.', 'error');
+                                return;
+                              }
+                              setPortalUsers(prev => prev.map(x => (x.id === u.id ? { ...x, active: !u.active } : x)));
                               showToast(u.active ? `${u.name} access paused.` : `${u.name} access activated!`);
                             }}
                             className={`px-3 py-1.5 rounded-lg text-[11px] font-bold border ${
@@ -2990,9 +3697,14 @@ export const App: React.FC = () => {
                           </button>
                           <button
                             type="button"
-                            onClick={() => {
+                            onClick={async () => {
                               if (!window.confirm(`Remove portal access for "${u.name}"?`)) return;
-                              savePortalUsers(portalUsers.filter(x => x.id !== u.id));
+                              const res = await deletePortalUserApi(u.id);
+                              if (res?.success === false) {
+                                showToast(res?.message || 'Failed to delete user.', 'error');
+                                return;
+                              }
+                              setPortalUsers(prev => prev.filter(x => x.id !== u.id));
                               showToast('Portal access user removed.', 'error');
                             }}
                             className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 border border-slate-700"
@@ -3157,7 +3869,7 @@ export const App: React.FC = () => {
           )}
 
           {/* ========================================================= */}
-          {/* TAB 9: NEON CLOUD DATABASE CONSOLE                        */}
+          {/* TAB 9: BACKEND & DATABASE DIAGNOSTICS                     */}
           {/* ========================================================= */}
           {activeNav === 'system' && (
             <div className="max-w-4xl space-y-6">
@@ -3167,36 +3879,45 @@ export const App: React.FC = () => {
               </div>
 
               <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-4">
-                <div className="flex items-center gap-3 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300">
-                  <Server className="w-6 h-6 shrink-0 text-emerald-400" />
+                <div className={`flex items-center gap-3 p-4 rounded-xl border ${
+                  backendHealth?.dbConnected
+                    ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-300'
+                    : 'bg-amber-500/10 border-amber-500/20 text-amber-300'
+                }`}>
+                  <Server className={`w-6 h-6 shrink-0 ${backendHealth?.dbConnected ? 'text-emerald-400' : 'text-amber-400'}`} />
                   <div>
-                    <h4 className="font-extrabold text-white text-sm">Target Database: animex_animal_health</h4>
-                    <p className="text-xs text-emerald-300/80">
-                      Isolated database created for Animal Health Care platform. Live billing software (`neondb`) is untouched and 100% safe.
+                    <h4 className="font-extrabold text-white text-sm">
+                      {backendHealth?.dbConnected
+                        ? 'PostgreSQL Cloud Database Connected'
+                        : 'Backend Storage Status'}
+                    </h4>
+                    <p className="text-xs opacity-90">
+                      {backendHealth
+                        ? backendHealth.database
+                        : 'Unable to reach backend /health endpoint right now. Verify API server is running.'}
                     </p>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
                   <div className="p-4 rounded-xl bg-slate-800/80 border border-slate-700">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase">Products Table</span>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase">Products Catalog</span>
                     <p className="text-2xl font-black text-white mt-1">{products.length} Records</p>
                   </div>
                   <div className="p-4 rounded-xl bg-slate-800/80 border border-slate-700">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase">Dealers Table</span>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase">Dealers Network</span>
                     <p className="text-2xl font-black text-white mt-1">{dealers.length} Records</p>
                   </div>
                   <div className="p-4 rounded-xl bg-slate-800/80 border border-slate-700">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase">Enquiries Table</span>
-                    <p className="text-2xl font-black text-white mt-1">{enquiries.length} Records</p>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase">Enquiries &amp; Reviews</span>
+                    <p className="text-2xl font-black text-white mt-1">{enquiries.length} / {reviews.length}</p>
                   </div>
                 </div>
 
                 <div className="pt-2 text-xs text-slate-400 font-mono bg-slate-950 p-4 rounded-xl border border-slate-800 break-all space-y-1">
-                  <div>Backend API Host: https://animex-backend-tr5q.onrender.com/api</div>
-                  <div>Neon Project ID: rapid-poetry-16495830</div>
-                  <div>PostgreSQL SSL Mode: require</div>
-                  <div>Live Socket Ping: 200 OK</div>
+                  <div>Backend API Host: {API_BASE_URL}</div>
+                  <div>Database Mode: {backendHealth ? (backendHealth.dbConnected ? 'PostgreSQL (Connected)' : 'Local Persistent JSON Store') : 'Offline / Unreachable'}</div>
+                  <div>Storage Detail: {backendHealth?.database || 'Check VITE_API_URL in .env.local'}</div>
                 </div>
               </div>
             </div>
@@ -3662,6 +4383,33 @@ export const App: React.FC = () => {
                 />
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
+                    Indicative MRP / Pack Rate
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. ₹295 (1 L) | ₹1,350 (5 L)"
+                    value={productForm.mrp}
+                    onChange={e => setProductForm({ ...productForm, mrp: e.target.value })}
+                    className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
+                    Storage &amp; Shelf Life
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Store in cool, dry place below 25°C. 24 months shelf life."
+                    value={productForm.storageInfo}
+                    onChange={e => setProductForm({ ...productForm, storageInfo: e.target.value })}
+                    className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs"
+                  />
+                </div>
+              </div>
+
               {/* RELATED DISEASES / HEALTH CONDITIONS */}
               <div>
                 <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1.5">
@@ -3927,7 +4675,7 @@ export const App: React.FC = () => {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Milk Fever & Hypocalcemia (दूध की बीमारी)"
+                  placeholder="e.g. Milk Fever & Post-Calving Hypocalcemia"
                   value={diseaseForm.name}
                   onChange={e => setDiseaseForm({ ...diseaseForm, name: e.target.value })}
                   className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs"
