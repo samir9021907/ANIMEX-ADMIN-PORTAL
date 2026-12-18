@@ -48,12 +48,14 @@ import {
   FileText,
   Star,
   Video,
-  Award
+  Award,
+  Sun,
+  Moon
 } from 'lucide-react';
 import { Product, Dealer, Enquiry, AnimalType, Disease, Blog, Quotation, QuotationStatus, PortalAccessUser, ProductReview } from './types';
 import { QuotationManager, QuotationPrefillSeed } from './components/QuotationManager';
 import { QuotationPreviewModal } from './components/QuotationPreviewModal';
-import { PRODUCTS, DEALERS, DISEASES, BLOGS, COMPANY_DETAILS, CERTIFICATES } from './data/seedData';
+import { PRODUCTS, CATEGORIES, DEALERS, DISEASES, BLOGS, COMPANY_DETAILS, CERTIFICATES } from './data/seedData';
 import { 
   loginAdminApi,
   fetchCurrentAdminApi,
@@ -661,7 +663,20 @@ export const App: React.FC = () => {
   const [dealerSearch, setDealerSearch] = useState('');
   const [enquirySearch, setEnquirySearch] = useState('');
 
-  // Modals States
+  // Modals & Theme States (Default Light Mode cleanly on portal)
+  const [portalDarkMode, setPortalDarkMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('animex_portal_theme_mode') === 'dark';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('animex_portal_theme_mode', portalDarkMode ? 'dark' : 'light');
+    } catch {}
+  }, [portalDarkMode]);
+
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [backendHealth, setBackendHealth] = useState<{ dbConnected: boolean; database: string } | null>(null);
@@ -669,19 +684,24 @@ export const App: React.FC = () => {
     title: '',
     sku: '',
     category: '',
+    subCategory: '',
     summary: '',
     description: '',
     dosage: '',
     mrp: '',
     storageInfo: '',
     image: '',
+    images: [] as string[],
+    videoUrl: '',
     targetAnimals: ['COW', 'BUFFALO'] as AnimalType[],
     variants: [] as string[],
+    variantMrps: {} as Record<string, string>,
     benefits: [''] as string[],
     ingredients: [{ name: '', quantity: '' }] as { name: string; quantity: string }[],
     diseases: [] as string[],
   });
   const [newVariantInput, setNewVariantInput] = useState('');
+  const [newAngleUrlInput, setNewAngleUrlInput] = useState('');
 
   const [isDealerModalOpen, setIsDealerModalOpen] = useState(false);
   const [editingDealer, setEditingDealer] = useState<Dealer | null>(null);
@@ -783,6 +803,21 @@ export const App: React.FC = () => {
       showToast(`Product photo compressed to ${kb} KB & ready!`);
     } catch (err: any) {
       showToast(err?.message || 'Failed to compress product photo.', 'error');
+    }
+  };
+
+  const handleExtraAngleImageFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const { dataUrl, kb } = await compressUploadImage(file);
+      setProductForm(prev => ({
+        ...prev,
+        images: prev.images.includes(dataUrl) ? prev.images : [...prev.images, dataUrl],
+      }));
+      showToast(`Extra angle image compressed to ${kb} KB & added to gallery!`);
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to add extra angle image.', 'error');
     }
   };
 
@@ -1234,20 +1269,25 @@ export const App: React.FC = () => {
   // ==========================================
   const openProductModal = (prod?: Product) => {
     setNewVariantInput('');
+    setNewAngleUrlInput('');
     if (prod) {
       setEditingProduct(prod);
       setProductForm({
         title: prod.title,
         sku: prod.sku,
         category: prod.category,
+        subCategory: prod.subCategory || '',
         summary: prod.summary || '',
         description: prod.description || '',
         dosage: prod.dosage || '',
         mrp: prod.mrp || '',
         storageInfo: prod.storageInfo || '',
         image: prod.image || '',
+        images: Array.isArray(prod.images) ? [...prod.images] : (prod.image ? [prod.image] : []),
+        videoUrl: prod.videoUrl || '',
         targetAnimals: prod.targetAnimals || ['COW'],
         variants: Array.isArray(prod.variants) ? [...prod.variants] : [],
+        variantMrps: prod.variantMrps ? { ...prod.variantMrps } : {},
         benefits: Array.isArray(prod.benefits) && prod.benefits.length > 0 ? [...prod.benefits] : [''],
         ingredients: Array.isArray(prod.ingredients) && prod.ingredients.length > 0
           ? prod.ingredients.map(i => ({ name: i.name, quantity: i.quantity }))
@@ -1268,14 +1308,18 @@ export const App: React.FC = () => {
         title: '',
         sku: `AMX-VET-${Math.floor(100 + Math.random() * 900)}`,
         category: '',
+        subCategory: '',
         summary: '',
         description: '',
         dosage: '',
         mrp: '',
         storageInfo: '',
         image: '',
+        images: [],
+        videoUrl: '',
         targetAnimals: ['COW', 'BUFFALO'],
         variants: [],
+        variantMrps: {},
         benefits: [''],
         ingredients: [{ name: '', quantity: '' }],
         diseases: [],
@@ -1305,18 +1349,26 @@ export const App: React.FC = () => {
       .map(i => ({ name: i.name.trim(), quantity: i.quantity.trim() }))
       .filter(i => i.name || i.quantity);
 
+    const finalImages = Array.from(
+      new Set([productForm.image.trim(), ...productForm.images.map(u => u.trim()).filter(Boolean)])
+    );
+
     const finalPayload = {
       title: productForm.title.trim(),
       sku: productForm.sku.trim(),
       category: productForm.category.trim(),
+      subCategory: productForm.subCategory.trim() || undefined,
       summary: productForm.summary.trim(),
       description: productForm.description.trim() || productForm.summary.trim(),
       dosage: productForm.dosage.trim() || 'As directed by Veterinarian.',
       mrp: productForm.mrp.trim() || undefined,
       storageInfo: productForm.storageInfo.trim() || undefined,
       image: productForm.image.trim(),
+      images: finalImages,
+      videoUrl: productForm.videoUrl.trim() || undefined,
       targetAnimals: productForm.targetAnimals,
       variants: cleanedVariants.length > 0 ? cleanedVariants : ['1 Litre Bottle', '5 Litre Can'],
+      variantMrps: productForm.variantMrps,
       benefits: cleanedBenefits.length > 0
         ? cleanedBenefits
         : (productForm.summary.trim() ? [productForm.summary.trim()] : ['Supports livestock health & productivity']),
@@ -1967,7 +2019,7 @@ export const App: React.FC = () => {
   // ==========================================
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen bg-[#070D1E] flex items-center justify-center p-4 relative overflow-hidden font-sans">
+      <div className={`min-h-screen flex items-center justify-center p-4 relative overflow-hidden font-sans ${portalDarkMode ? 'portal-dark-theme bg-[#070D1E] text-slate-100' : 'portal-light-theme bg-slate-50 text-slate-900'}`}>
         <div className="absolute top-1/4 -left-32 w-96 h-96 bg-orange-500/15 rounded-full blur-[120px] pointer-events-none"></div>
         <div className="absolute bottom-1/4 -right-32 w-96 h-96 bg-blue-500/15 rounded-full blur-[120px] pointer-events-none"></div>
 
@@ -2059,7 +2111,7 @@ export const App: React.FC = () => {
   // 2. MAIN ADMIN PORTAL (PERMANENT FIXED SIDEBAR)
   // ==========================================
   return (
-    <div id="portal-root-shell" className="min-h-screen bg-[#070D1E] text-slate-100 flex font-sans antialiased selection:bg-orange-500 selection:text-white overflow-x-clip">
+    <div id="portal-root-shell" className={`min-h-screen flex font-sans antialiased selection:bg-orange-500 selection:text-white overflow-x-clip ${portalDarkMode ? 'portal-dark-theme bg-[#070D1E] text-slate-100' : 'portal-light-theme bg-slate-50 text-slate-900'}`}>
       {/* Toast Alert */}
       {toast && (
         <div className={`fixed top-4 left-4 right-4 sm:left-auto sm:top-5 sm:right-5 z-[60] px-4 sm:px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 text-xs sm:text-sm font-semibold border max-w-md sm:ml-auto ${
@@ -2379,6 +2431,16 @@ export const App: React.FC = () => {
             </div>
 
             <button
+              type="button"
+              onClick={() => setPortalDarkMode(prev => !prev)}
+              title={portalDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              className="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition-all border border-slate-700 shrink-0 text-xs font-bold"
+            >
+              {portalDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
+              <span className="hidden xl:inline">{portalDarkMode ? 'Light' : 'Dark'}</span>
+            </button>
+
+            <button
               onClick={() => loadLiveData(true)}
               title="Refresh Data from Neon Cloud DB"
               className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition-all border border-slate-700 shrink-0"
@@ -2600,7 +2662,7 @@ export const App: React.FC = () => {
                       <img
                         src={p.image || '/images/calcimex-gold.jpg'}
                         alt={p.title}
-                        className="w-14 h-14 object-contain rounded-xl bg-slate-800 border border-slate-700 p-1 flex-shrink-0"
+                        className="w-14 h-14 object-contain rounded-xl bg-white border border-slate-300 p-1 flex-shrink-0"
                         onError={(e) => { (e.target as any).src = '/images/calcimex-gold.jpg'; }}
                       />
                       <div className="min-w-0 flex-1">
@@ -2616,7 +2678,10 @@ export const App: React.FC = () => {
 
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="px-2 py-0.5 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 text-[10px] font-semibold">
-                        {p.category}
+                        {p.category}{p.subCategory ? ` › ${p.subCategory}` : ''}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-lg bg-sky-500/10 text-sky-400 border border-sky-500/20 text-[10px] font-bold">
+                        {p.images?.length || 1} Photos
                       </span>
                       {p.targetAnimals.map(a => (
                         <span key={a} className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[10px] font-bold">
@@ -2670,20 +2735,25 @@ export const App: React.FC = () => {
                               <img
                                 src={p.image || '/images/calcimex-gold.jpg'}
                                 alt={p.title}
-                                className="w-12 h-12 object-contain rounded-xl bg-slate-800 border border-slate-700 p-1 flex-shrink-0"
+                                className="w-12 h-12 object-contain rounded-xl bg-white border border-slate-300 p-1 flex-shrink-0"
                                 onError={(e) => { (e.target as any).src = '/images/calcimex-gold.jpg'; }}
                               />
                               <div>
                                 <span className="font-bold text-white text-xs block">{p.title}</span>
-                                <span className="text-[10px] text-slate-400 line-clamp-1 mt-0.5">{p.summary}</span>
+                                <span className="text-[10px] text-slate-400 line-clamp-1 mt-0.5">
+                                  {p.summary} {p.images && p.images.length > 1 ? `(${p.images.length} gallery views)` : ''}
+                                </span>
                               </div>
                             </div>
                           </td>
                           <td className="py-3.5 px-4 font-mono text-[11px] text-orange-400 font-semibold">{p.sku}</td>
                           <td className="py-3.5 px-4">
-                            <span className="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 text-[11px] font-semibold">
+                            <span className="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 text-[11px] font-semibold block w-fit">
                               {p.category}
                             </span>
+                            {p.subCategory && (
+                              <span className="text-[10px] text-sky-400 font-semibold mt-1 block">{p.subCategory}</span>
+                            )}
                           </td>
                           <td className="py-3.5 px-4">
                             <div className="flex flex-wrap gap-1">
@@ -5016,28 +5086,38 @@ export const App: React.FC = () => {
                 </div>
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
+                    Product Category * (Type Custom or Pick Below)
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Type category name or click a suggestion below..."
+                    value={productForm.category}
+                    onChange={e => setProductForm({ ...productForm, category: e.target.value })}
+                    className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-orange-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
+                    Sub-Category (Amazon Sub-Filter)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Liquid Calcium / Herbal Bolus / Mastitis Care"
+                    value={productForm.subCategory}
+                    onChange={e => setProductForm({ ...productForm, subCategory: e.target.value })}
+                    className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-orange-500"
+                  />
+                </div>
+              </div>
+
               <div>
-                <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
-                  Product Category * (Type Custom or Pick Below)
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Type category name or click a suggestion below..."
-                  value={productForm.category}
-                  onChange={e => setProductForm({ ...productForm, category: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-orange-500"
-                />
-                <div className="flex flex-wrap gap-1.5 mt-2">
+                <div className="flex flex-wrap gap-1.5">
                   {Array.from(new Set([
-                    'Calcium Supplements',
-                    'Rumen & Gut Health',
-                    'Liver Tonics',
-                    'Mineral Mixtures',
-                    'Uterine & Fertility Boosters',
-                    'Poultry Supplements',
-                    'Goat & Sheep Nutrition',
-                    'Herbal Veterinary Products',
+                    ...CATEGORIES.map(c => c.name),
                     ...products.map(p => p.category).filter(Boolean)
                   ])).map(cat => (
                     <button
@@ -5054,6 +5134,33 @@ export const App: React.FC = () => {
                     </button>
                   ))}
                 </div>
+                {(() => {
+                  const matchedCat = CATEGORIES.find(c => c.name === productForm.category);
+                  const subOpts = Array.from(new Set([
+                    ...(matchedCat?.subCategories || []),
+                    ...products.filter(p => p.category === productForm.category).map(p => p.subCategory).filter(Boolean) as string[],
+                  ]));
+                  if (subOpts.length === 0) return null;
+                  return (
+                    <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                      <span className="text-[10px] font-bold text-slate-400">Sub-Categories:</span>
+                      {subOpts.map(sub => (
+                        <button
+                          type="button"
+                          key={sub}
+                          onClick={() => setProductForm({ ...productForm, subCategory: sub })}
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-all border ${
+                            productForm.subCategory === sub
+                              ? 'bg-sky-600 text-white border-sky-500'
+                              : 'bg-slate-800 text-slate-300 border-slate-700 hover:border-sky-400'
+                          }`}
+                        >
+                          {sub}
+                        </button>
+                      ))}
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* DEDICATED IMAGE UPLOADER COMPONENT */}
@@ -5169,8 +5276,24 @@ export const App: React.FC = () => {
                           <option value="/images/animex-liv.jpg">Animex Liv (Herbal Liver Tonic Bottle)</option>
                           <option value="/images/utrimex.jpg">Utrimex Liquid (Uterine Cleanser Bottle)</option>
                           <option value="/images/milkymex-ds.jpg">Milkymex DS (Chelated Mineral Powder Jar)</option>
+                          <option value="/images/animex-cal-bolus.jpg">Calcimex-Bolus (Calcium Sustained Release)</option>
+                          <option value="/images/animex-udder-care.jpg">Udder-Care E+ (Udder & Mastitis Immunity)</option>
+                          <option value="/images/animex-fertimex.jpg">Fertimex-Heat (Fertility & Conception)</option>
+                          <option value="/images/animex-probio-rumen.jpg">Probio-Rumen Bolus (Probiotic Rumen)</option>
+                          <option value="/images/animex-worm-nil.jpg">Worm-Nil (Broad Spectrum Dewormer)</option>
+                          <option value="/images/animex-flukemex.jpg">Flukemex Plus (Fluke & Tapeworm Oral)</option>
+                          <option value="/images/animex-ecto-guard.jpg">Ecto-Guard Spray (Tick & Mite Control)</option>
+                          <option value="/images/animex-heal-spray.jpg">Heal-Spray (Herbal Wound & Maggot Spray)</option>
+                          <option value="/images/animex-coolmex.jpg">Coolmex-C (Heat Stress Electrolyte)</option>
+                          <option value="/images/animex-energex.jpg">Energex-PG (Ketosis & Post-Calving Energy)</option>
+                          <option value="/images/animex-calf-grow.jpg">Calf-Grow Pro (Calf Starter Tonic)</option>
+                          <option value="/images/animex-goat-fat.jpg">Goat-Fat Gold (Goat Weight & Meat Booster)</option>
+                          <option value="/images/animex-poultry-broil.jpg">Poultry-Broil Vita (Broiler Growth Booster)</option>
+                          <option value="/images/animex-egg-max.jpg">Egg-Max Layer Mineral (Layer Calcium & Shell)</option>
+                          <option value="/images/animex-immuno-herb.jpg">Immuno-Herb (Herbal Stress & Immunity)</option>
+                          <option value="/images/animex-hoof-biotin.jpg">Hoof & Coat Biotin+ (Hoof & Skin Care)</option>
                         </select>
-                        <p className="text-[10px] text-slate-400 mt-1">Select from standard Animex manufactured formulas catalog</p>
+                        <p className="text-[10px] text-slate-400 mt-1">Select from standard Animex studio catalog</p>
                       </div>
                     )}
 
@@ -5187,6 +5310,63 @@ export const App: React.FC = () => {
                       </div>
                     )}
                   </div>
+                </div>
+
+                {/* MULTI-ANGLE STUDIO GALLERY (Front, Back/Composition, Top Cap & Seal) */}
+                <div className="pt-3 border-t border-slate-800 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[10px] font-extrabold text-slate-300 uppercase tracking-wider">
+                      Additional Product Angle Photos ({productForm.images.length} Views)
+                    </span>
+                    <label className="cursor-pointer px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-400 border border-sky-500/30 text-[10px] font-bold flex items-center gap-1">
+                      <Upload className="w-3 h-3" />
+                      <span>+ Upload Side / Top Angle</span>
+                      <input type="file" accept="image/*" onChange={handleExtraAngleImageFile} className="hidden" />
+                    </label>
+                  </div>
+
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      placeholder="Paste angle URL (e.g. /images/angles/calcimex-gold-side.jpg)"
+                      value={newAngleUrlInput}
+                      onChange={e => setNewAngleUrlInput(e.target.value)}
+                      className="flex-1 px-3 py-1.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const url = newAngleUrlInput.trim();
+                        if (!url) return;
+                        setProductForm(prev => ({
+                          ...prev,
+                          images: prev.images.includes(url) ? prev.images : [...prev.images, url],
+                        }));
+                        setNewAngleUrlInput('');
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold"
+                    >
+                      + Add URL
+                    </button>
+                  </div>
+
+                  {productForm.images.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {productForm.images.map((imgUrl, idx) => (
+                        <div key={`${imgUrl}-${idx}`} className="relative w-16 h-16 rounded-xl bg-white border border-slate-300 p-1 group">
+                          <img src={imgUrl} alt={`Angle ${idx + 1}`} className="w-full h-full object-contain" />
+                          <button
+                            type="button"
+                            onClick={() => setProductForm(prev => ({ ...prev, images: prev.images.filter((_, i) => i !== idx) }))}
+                            className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center shadow"
+                            title="Remove angle"
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -5272,22 +5452,36 @@ export const App: React.FC = () => {
                 </div>
 
                 {productForm.variants.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {productForm.variants.map((v, idx) => (
-                      <span
-                        key={`${v}-${idx}`}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-300 text-[11px] font-bold"
-                      >
-                        <span>{v}</span>
-                        <button
-                          type="button"
-                          onClick={() => setProductForm(prev => ({ ...prev, variants: prev.variants.filter((_, i) => i !== idx) }))}
-                          className="text-sky-400 hover:text-rose-400"
+                  <div className="space-y-1.5 pt-1">
+                    <span className="text-[10px] font-bold text-slate-400 block">Pack Sizes &amp; Per-Pack MRP (Syncs Dynamically on Product Page):</span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {productForm.variants.map((v, idx) => (
+                        <div
+                          key={`${v}-${idx}`}
+                          className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-sky-500/10 border border-sky-500/25 text-xs"
                         >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </span>
-                    ))}
+                          <span className="font-bold text-sky-300 truncate flex-1">{v}</span>
+                          <input
+                            type="text"
+                            placeholder="MRP e.g. ₹195"
+                            value={productForm.variantMrps[v] || ''}
+                            onChange={e => setProductForm(prev => ({
+                              ...prev,
+                              variantMrps: { ...prev.variantMrps, [v]: e.target.value },
+                            }))}
+                            className="w-24 px-2 py-1 bg-slate-800 border border-slate-700 rounded-lg text-[11px] font-mono text-white"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setProductForm(prev => ({ ...prev, variants: prev.variants.filter((_, i) => i !== idx) }))}
+                            className="text-sky-400 hover:text-rose-400"
+                            title="Remove Pack"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
 
@@ -5446,6 +5640,19 @@ export const App: React.FC = () => {
                     className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
+                  Product Usage Demo Video URL (YouTube / MP4)
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. /videos/animex-company-showcase.mp4 or YouTube embed link"
+                  value={productForm.videoUrl}
+                  onChange={e => setProductForm({ ...productForm, videoUrl: e.target.value })}
+                  className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs"
+                />
               </div>
 
               {/* RELATED DISEASES / HEALTH CONDITIONS */}

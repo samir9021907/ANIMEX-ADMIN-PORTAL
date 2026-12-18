@@ -11,13 +11,17 @@ export interface Product {
   slug: string;
   sku: string;
   category: string;
+  subCategory?: string;
   summary: string;
   description: string;
   targetAnimals: AnimalType[];
   isFeatured: boolean;
   isBestSeller: boolean;
   image: string;
+  images?: string[];
+  videoUrl?: string;
   variants: string[];
+  variantMrps?: Record<string, string>;
   benefits: string[];
   ingredients: ProductIngredient[];
   dosage: string;
@@ -31,6 +35,7 @@ export interface Category {
   name: string;
   slug: string;
   icon: string;
+  subCategories?: string[];
 }
 
 export interface Disease {

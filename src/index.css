@@ -11,41 +11,200 @@
 body {
   margin: 0;
   font-family: 'Inter', sans-serif;
-  background-color: #0B132B;
-  color: #F8FAFC;
+  background-color: #f8fafc;
+  color: #0f172a;
 }
 
-/* Keep native date picker icons visible and prevent browser autofill from turning dark inputs white */
+/* Keep native date picker icons visible and inputs clean light-mode by default */
 input[type="date"],
 input[type="time"],
 input[type="datetime-local"] {
+  color-scheme: light;
+}
+
+.portal-dark-theme input[type="date"],
+.portal-dark-theme input[type="time"],
+.portal-dark-theme input[type="datetime-local"] {
   color-scheme: dark;
 }
 
-#portal-root-shell input:-webkit-autofill,
-#portal-root-shell input:-webkit-autofill:hover,
-#portal-root-shell input:-webkit-autofill:focus,
-#portal-root-shell textarea:-webkit-autofill,
-#portal-root-shell select:-webkit-autofill {
+.portal-light-theme input:-webkit-autofill,
+.portal-light-theme input:-webkit-autofill:hover,
+.portal-light-theme input:-webkit-autofill:focus,
+.portal-light-theme textarea:-webkit-autofill,
+.portal-light-theme select:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px #ffffff inset !important;
+  -webkit-text-fill-color: #0f172a !important;
+  caret-color: #0f172a !important;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+.portal-dark-theme input:-webkit-autofill,
+.portal-dark-theme input:-webkit-autofill:hover,
+.portal-dark-theme input:-webkit-autofill:focus,
+.portal-dark-theme textarea:-webkit-autofill,
+.portal-dark-theme select:-webkit-autofill {
   -webkit-box-shadow: 0 0 0 1000px #1e293b inset !important;
   -webkit-text-fill-color: #f8fafc !important;
   caret-color: #f8fafc !important;
   transition: background-color 5000s ease-in-out 0s;
 }
 
-/* Glassmorphism helpers */
+/* Glassmorphism helpers (crisp light defaults) */
 .glass-panel {
-  background: rgba(15, 23, 42, 0.75);
+  background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(226, 232, 240, 0.9);
 }
 
 .glass-card {
-  background: rgba(30, 41, 59, 0.7);
+  background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(12px);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow: 0 10px 25px -10px rgba(15, 23, 42, 0.08);
+}
+
+.portal-dark-theme .glass-panel {
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.portal-dark-theme .glass-card {
+  background: rgba(30, 41, 59, 0.7);
   border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+}
+
+/* Default Light Mode Theme Engine for ANIMEX Admin Portal */
+.portal-light-theme {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+}
+
+.portal-light-theme .bg-\[\#070D1E\],
+.portal-light-theme .bg-\[\#0B132B\],
+.portal-light-theme .bg-slate-950,
+.portal-light-theme .bg-slate-950\/40,
+.portal-light-theme .bg-slate-950\/50,
+.portal-light-theme .bg-slate-950\/60,
+.portal-light-theme .bg-slate-950\/70,
+.portal-light-theme .bg-slate-950\/80 {
+  background-color: #f8fafc !important;
+}
+
+.portal-light-theme .bg-slate-900,
+.portal-light-theme .bg-slate-900\/50,
+.portal-light-theme .bg-slate-900\/60,
+.portal-light-theme .bg-slate-900\/80,
+.portal-light-theme .bg-slate-900\/90,
+.portal-light-theme .bg-slate-900\/95 {
+  background-color: #ffffff !important;
+}
+
+.portal-light-theme .bg-slate-800,
+.portal-light-theme .bg-slate-800\/40,
+.portal-light-theme .bg-slate-800\/50,
+.portal-light-theme .bg-slate-800\/60,
+.portal-light-theme .bg-slate-800\/70,
+.portal-light-theme .bg-slate-800\/80,
+.portal-light-theme .bg-slate-800\/90 {
+  background-color: #f1f5f9 !important;
+}
+
+.portal-light-theme .bg-slate-700,
+.portal-light-theme .bg-slate-700\/60,
+.portal-light-theme .hover\:bg-slate-800:hover,
+.portal-light-theme .hover\:bg-slate-700:hover {
+  background-color: #e2e8f0 !important;
+}
+
+.portal-light-theme .border-slate-800,
+.portal-light-theme .border-slate-800\/60,
+.portal-light-theme .border-slate-800\/70,
+.portal-light-theme .border-slate-800\/80,
+.portal-light-theme .border-slate-700,
+.portal-light-theme .border-slate-700\/60,
+.portal-light-theme .border-slate-700\/80 {
+  border-color: #cbd5e1 !important;
+}
+
+.portal-light-theme .divide-slate-800\/60 > :not([hidden]) ~ :not([hidden]),
+.portal-light-theme .divide-slate-800 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #e2e8f0 !important;
+}
+
+.portal-light-theme input:not([type="checkbox"]):not([type="radio"]),
+.portal-light-theme select,
+.portal-light-theme textarea {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+
+.portal-light-theme input::placeholder,
+.portal-light-theme textarea::placeholder {
+  color: #64748b !important;
+}
+
+.portal-light-theme .text-slate-100,
+.portal-light-theme .text-slate-200 {
+  color: #0f172a !important;
+}
+
+.portal-light-theme .text-slate-300 {
+  color: #334155 !important;
+}
+
+.portal-light-theme .text-slate-400 {
+  color: #475569 !important;
+}
+
+.portal-light-theme .text-white:not(.bg-orange-500):not(.bg-orange-600):not(.bg-emerald-500):not(.bg-emerald-600):not(.bg-blue-600):not(.bg-rose-500):not(.bg-rose-600):not(.bg-amber-500):not(.bg-sky-600):not(.bg-indigo-600):not(.bg-purple-600):not([class*="bg-gradient-"]) {
+  color: #0f172a;
+}
+
+.portal-light-theme :is(.bg-orange-500, .bg-orange-600, .bg-emerald-500, .bg-emerald-600, .bg-blue-600, .bg-rose-500, .bg-rose-600, .bg-amber-500, .bg-sky-600, .bg-indigo-600, .bg-purple-600, [class*="bg-gradient-to-"]) .text-white,
+.portal-light-theme :is(.bg-orange-500, .bg-orange-600, .bg-emerald-500, .bg-emerald-600, .bg-blue-600, .bg-rose-500, .bg-rose-600, .bg-amber-500, .bg-sky-600, .bg-indigo-600, .bg-purple-600, [class*="bg-gradient-to-"]) {
+  color: #ffffff !important;
+}
+
+.portal-light-theme .text-emerald-300,
+.portal-light-theme .text-emerald-400 {
+  color: #047857 !important;
+}
+
+.portal-light-theme .text-sky-300,
+.portal-light-theme .text-sky-400,
+.portal-light-theme .text-blue-300,
+.portal-light-theme .text-blue-400 {
+  color: #0369a1 !important;
+}
+
+.portal-light-theme .text-orange-300,
+.portal-light-theme .text-orange-400 {
+  color: #c2410c !important;
+}
+
+.portal-light-theme .text-amber-300,
+.portal-light-theme .text-amber-400 {
+  color: #b45309 !important;
+}
+
+.portal-light-theme .text-rose-200,
+.portal-light-theme .text-rose-300,
+.portal-light-theme .text-rose-400 {
+  color: #be123c !important;
+}
+
+.portal-light-theme .text-rose-100 {
+  color: #881337 !important;
+}
+.portal-light-theme .text-rose-200\/90 {
+  color: #be123c !important;
+}
+.portal-light-theme .text-amber-200\/90 {
+  color: #b45309 !important;
 }
 
 /* Custom scrollbar */
@@ -54,14 +213,14 @@ input[type="datetime-local"] {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #0f172a;
+  background: #f1f5f9;
 }
 ::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: #cbd5e1;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+  background: #94a3b8;
 }
 
 /* Crisp single-page A4 Vector PDF printing for Admin Portal Quotations */
