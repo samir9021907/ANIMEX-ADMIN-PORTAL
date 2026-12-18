@@ -365,6 +365,41 @@ export const updateCompanySettingsApi = (settings: any) =>
     body: JSON.stringify(settings),
   });
 
+// ─── CERTIFICATES & REGISTRATIONS ─────────────────────────────────────────
+export interface CertificateItem {
+  id: string;
+  title: string;
+  issuedBy: string;
+  imageUrl: string;
+}
+
+export const getCertificatesApi = async (): Promise<CertificateItem[] | null> => {
+  const res = await requestJson('/certificates', { cache: 'no-store' });
+  const list = Array.isArray(res) ? res : res?.data;
+  if (Array.isArray(list)) {
+    syncToBridge('animex_live_certificates', list);
+    return list;
+  }
+  return null;
+};
+
+export const createCertificateApi = (certData: { title: string; issuedBy: string; imageUrl?: string }) =>
+  requestJson('/certificates', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(certData),
+  });
+
+export const updateCertificateApi = (id: string, certData: Partial<CertificateItem>) =>
+  requestJson(`/certificates/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(certData),
+  });
+
+export const deleteCertificateApi = (id: string) =>
+  requestJson(`/certificates/${id}`, { method: 'DELETE' });
+
 export const getQuotationsApi = async () => {
   const res = await requestJson('/quotations', { cache: 'no-store' });
   return Array.isArray(res?.data) ? res.data : null;

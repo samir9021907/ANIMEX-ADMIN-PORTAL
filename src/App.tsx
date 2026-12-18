@@ -47,12 +47,13 @@ import {
   Camera,
   FileText,
   Star,
-  Video
+  Video,
+  Award
 } from 'lucide-react';
 import { Product, Dealer, Enquiry, AnimalType, Disease, Blog, Quotation, QuotationStatus, PortalAccessUser, ProductReview } from './types';
 import { QuotationManager, QuotationPrefillSeed } from './components/QuotationManager';
 import { QuotationPreviewModal } from './components/QuotationPreviewModal';
-import { PRODUCTS, DEALERS, DISEASES, BLOGS, COMPANY_DETAILS } from './data/seedData';
+import { PRODUCTS, DEALERS, DISEASES, BLOGS, COMPANY_DETAILS, CERTIFICATES } from './data/seedData';
 import { 
   loginAdminApi,
   fetchCurrentAdminApi,
@@ -87,6 +88,11 @@ import {
   deleteBlogApi,
   getCompanySettingsApi,
   updateCompanySettingsApi,
+  getCertificatesApi,
+  createCertificateApi,
+  updateCertificateApi,
+  deleteCertificateApi,
+  CertificateItem,
   getQuotationsApi,
   saveQuotationApi,
   updateQuotationStatusApi,
@@ -353,6 +359,15 @@ export const App: React.FC = () => {
   });
 
   const [companySettings, setCompanySettings] = useState<{
+    name: string;
+    cin: string;
+    incorporationDate: string;
+    roc: string;
+    classOfCompany: string;
+    activity: string;
+    authorisedCapital: string;
+    paidUpCapital: string;
+    tagline: string;
     tollFree: string;
     phone: string;
     email: string;
@@ -384,8 +399,39 @@ export const App: React.FC = () => {
       badge: string;
       image: string;
     }[];
+    directors: { name: string; din: string; designation: string; dateOfAppointment: string }[];
+    aboutHeroBadge: string;
+    aboutHeroDescription: string;
+    aboutHighlights: { label: string; value: string; sub: string }[];
+    aboutStoryBadge: string;
+    aboutStoryHeading: string;
+    aboutStoryPara1: string;
+    aboutStoryPara2: string;
+    aboutStoryPill1: string;
+    aboutStoryPill2: string;
+    aboutVision: string;
+    aboutMissionPoints: string[];
+    aboutQualityBadge: string;
+    aboutQualityTitle: string;
+    aboutQualitySubtitle: string;
+    aboutQualityPillars: { title: string; desc: string }[];
+    aboutQualitySteps: { step: string; title: string; desc: string }[];
+    aboutGalleryBadge: string;
+    aboutGalleryTitle: string;
+    aboutGallerySubtitle: string;
+    aboutCtaTitle: string;
+    aboutCtaSubtitle: string;
   }>(() => {
     const defaults = {
+      name: COMPANY_DETAILS.name,
+      cin: COMPANY_DETAILS.cin,
+      incorporationDate: COMPANY_DETAILS.incorporationDate,
+      roc: COMPANY_DETAILS.roc,
+      classOfCompany: COMPANY_DETAILS.classOfCompany,
+      activity: COMPANY_DETAILS.activity,
+      authorisedCapital: COMPANY_DETAILS.authorisedCapital,
+      paidUpCapital: COMPANY_DETAILS.paidUpCapital,
+      tagline: COMPANY_DETAILS.tagline,
       tollFree: '+91 8999323908',
       phone: '+91 8999323908',
       email: 'animexanimalhealthcare@gmail.com',
@@ -496,6 +542,75 @@ export const App: React.FC = () => {
           image: '/images/gallery/warehouse-dispatch.jpg',
         },
       ],
+      directors: COMPANY_DETAILS.directors,
+      aboutHeroBadge: 'ROC Pune Registered • ISO 9001:2015 & GMP Formulations',
+      aboutHeroDescription:
+        'Headquartered in Kopargaon, Maharashtra, ANIMEX Animal Health Care Private Limited develops high bio-availability veterinary nutritional supplements, chelated mineral mixtures, hepato-protective liver tonics, and herbal uterine restoratives engineered for Indian dairy farms, poultry integrators, goat breeders, and veterinary practitioners.',
+      aboutHighlights: [
+        { label: 'Incorporation Year', value: '26 May 2026', sub: 'ROC Pune Registered' },
+        { label: 'Quality Compliance', value: 'ISO & GMP', sub: 'ISO 9001:2015 Formulations' },
+        { label: 'Product Portfolio', value: 'Core Veterinary SKUs', sub: 'Dairy, Goat, Poultry & Herbal' },
+        { label: 'Central Dispatch Hub', value: 'Kopargaon', sub: 'Ahilyanagar, Maharashtra' },
+      ],
+      aboutStoryBadge: 'Our Purpose & Story',
+      aboutStoryHeading: 'Empowering Dairy Farmers With Reliable, Research-Backed Animal Nutrition',
+      aboutStoryPara1:
+        "India's livestock economy depends on healthy dairy animals, resilient goats and sheep, and productive poultry flocks. Post-calving milk fever, mineral deficiencies, liver toxin stress, and seasonal anorexia directly impact rural farm profitability.",
+      aboutStoryPara2:
+        'Incorporated in Maharashtra under the Ministry of Corporate Affairs (ROC Pune), ANIMEX Animal Health Care Private Limited bridges the gap between clinical veterinary science and practical farm-gate affordability—delivering potent oral calcium gels, liquid vitamin tonics, rumenotorics, and organic chelated mineral mixtures across India.',
+      aboutStoryPill1: 'Veterinarian Recommended Formulas',
+      aboutStoryPill2: 'Fast Regional & Pan-India Dispatch',
+      aboutVision:
+        "To become one of India's most trusted veterinary nutrition and herbal animal healthcare companies—recognized by veterinarians, medical stores, and livestock producers for consistent batch quality, transparent pricing, and measurable milk and growth outcomes.",
+      aboutMissionPoints: [
+        'Formulate high bio-availability calcium, mineral, and herbal supplements that prevent metabolic losses at the farm level.',
+        'Build a reliable network of ethical district stockists and agro-vet retail partners with timely supply and technical guidance.',
+      ],
+      aboutQualityBadge: 'Pharmaceutical Standards',
+      aboutQualityTitle: 'Quality, Bio-Availability & Clinical Safety',
+      aboutQualitySubtitle:
+        'Every ANIMEX formulation follows strict veterinary nutrition standards from ingredient screening to sealed dispatch.',
+      aboutQualityPillars: [
+        {
+          title: 'GMP-Grade Packaging',
+          desc: 'Hygienic bottling and sealed packaging lines designed to preserve potency and shelf stability.',
+        },
+        {
+          title: 'Chelated Nutrition',
+          desc: 'Amino-acid chelated trace minerals engineered for superior rumen and intestinal absorption.',
+        },
+        {
+          title: 'Residue-Free Actives',
+          desc: 'Standardized herbal galactagogues and hepatoprotectives safe for lactating dairy animals.',
+        },
+        {
+          title: 'Batch Traceability',
+          desc: 'Clear SKU codes, composition tables, and veterinary dosage guidelines on every pack.',
+        },
+      ],
+      aboutQualitySteps: [
+        {
+          step: '01',
+          title: 'Raw Material & Potency Assay',
+          desc: 'Bio-available Calcium, organic chelated trace minerals (Cu, Zn, Mn, Co), probiotics, and standardized herbal extracts (Shatavari, Ashwagandha, Jivanti) are screened before blending.',
+        },
+        {
+          step: '02',
+          title: 'Hygienic Batch Formulation & Chelation',
+          desc: 'Controlled liquid stabilization, high-density oral gel emulsification, and trace mineral micro-blending ensure uniform active concentration in every pack size.',
+        },
+        {
+          step: '03',
+          title: 'Sealed Stability & Field Verification',
+          desc: 'Tamper-evident HDPE bottles, single-dose tubes, and moisture-barrier buckets carry batch SKU traceability, clinical dosage tables, and veterinarian-backed field performance.',
+        },
+      ],
+      aboutGalleryBadge: 'Infrastructure & Operations',
+      aboutGalleryTitle: 'Office, Quality & Field Gallery',
+      aboutGallerySubtitle: 'Representative facility & operations showcase',
+      aboutCtaTitle: 'Partner With ANIMEX for Territory Distribution or Dairy Herd Supply',
+      aboutCtaSubtitle:
+        'Get official wholesale rate cards, promotional leaflets, and priority dispatch directly from our Kopargaon depot.',
     };
     try {
       const saved = localStorage.getItem('animex_company_info');
@@ -510,11 +625,34 @@ export const App: React.FC = () => {
               ? parsed.companyVideos
               : defaults.companyVideos,
           aboutGallery: Array.isArray(parsed.aboutGallery) && parsed.aboutGallery.length > 0 ? parsed.aboutGallery : defaults.aboutGallery,
+          directors: Array.isArray(parsed.directors) && parsed.directors.length > 0 ? parsed.directors : defaults.directors,
+          aboutHighlights: Array.isArray(parsed.aboutHighlights) && parsed.aboutHighlights.length > 0 ? parsed.aboutHighlights : defaults.aboutHighlights,
+          aboutMissionPoints: Array.isArray(parsed.aboutMissionPoints) && parsed.aboutMissionPoints.length > 0 ? parsed.aboutMissionPoints : defaults.aboutMissionPoints,
+          aboutQualityPillars: Array.isArray(parsed.aboutQualityPillars) && parsed.aboutQualityPillars.length > 0 ? parsed.aboutQualityPillars : defaults.aboutQualityPillars,
+          aboutQualitySteps: Array.isArray(parsed.aboutQualitySteps) && parsed.aboutQualitySteps.length > 0 ? parsed.aboutQualitySteps : defaults.aboutQualitySteps,
         };
       }
     } catch {}
     return defaults;
   });
+
+  const [certificates, setCertificates] = useState<CertificateItem[]>(() => {
+    try {
+      const cached = localStorage.getItem('animex_live_certificates');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
+    return CERTIFICATES;
+  });
+  const [certForm, setCertForm] = useState<{ id?: string; title: string; issuedBy: string; imageUrl: string }>({
+    title: '',
+    issuedBy: '',
+    imageUrl: '',
+  });
+  const [aboutSubTab, setAboutSubTab] = useState<'all' | 'hero' | 'story' | 'directors' | 'quality' | 'media' | 'certificates' | 'social'>('all');
+  const [isSavingAbout, setIsSavingAbout] = useState(false);
 
   // Filter & Search States
   const [productSearch, setProductSearch] = useState('');
@@ -675,6 +813,135 @@ export const App: React.FC = () => {
     }
   };
 
+  const handleVideoPosterFile = async (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const { dataUrl, kb } = await compressUploadImage(file);
+      setCompanySettings(prev => ({
+        ...prev,
+        companyVideos: prev.companyVideos.map((v, i) => (i === index ? { ...v, poster: dataUrl } : v)),
+      }));
+      showToast(`Video #${index + 1} poster compressed to ${kb} KB!`);
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to compress video poster.', 'error');
+    }
+  };
+
+  const handleCertificateImageFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const { dataUrl, kb } = await compressUploadImage(file);
+      setCertForm(prev => ({ ...prev, imageUrl: dataUrl }));
+      showToast(`Certificate image compressed to ${kb} KB!`);
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to compress certificate image.', 'error');
+    }
+  };
+
+  const resolvePublicMediaUrl = (rawUrl?: string): string => {
+    const u = String(rawUrl || '').trim();
+    if (!u) return '';
+    if (u.startsWith('/videos/')) {
+      return `https://animex-animal-health-care-private-limited.vercel.app${u}`;
+    }
+    return u;
+  };
+
+  const saveFullAboutUs = async () => {
+    setIsSavingAbout(true);
+    try {
+      localStorage.setItem('animex_company_info', JSON.stringify(companySettings));
+      broadcastLiveUpdate('animex_company_info', companySettings);
+      const res = await updateCompanySettingsApi(companySettings);
+      if (res?.status === 401) {
+        showToast('Session expired — please Sign Out & Sign In again.', 'error');
+        return;
+      }
+      if (res && res.success !== false) {
+        if (res.data) {
+          localStorage.setItem('animex_company_info', JSON.stringify(res.data));
+          broadcastLiveUpdate('animex_company_info', res.data);
+        }
+        showToast('Full About Us page saved & synced live to website!');
+      } else {
+        showToast(res?.message || 'Saved locally, but backend sync failed.', 'error');
+      }
+    } finally {
+      setIsSavingAbout(false);
+    }
+  };
+
+  const handleSaveCertificate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!certForm.title.trim() || !certForm.issuedBy.trim()) {
+      showToast('Enter Certificate Title and Issuing Authority.', 'error');
+      return;
+    }
+    if (certForm.id) {
+      const res = await updateCertificateApi(certForm.id, {
+        title: certForm.title.trim(),
+        issuedBy: certForm.issuedBy.trim(),
+        imageUrl: certForm.imageUrl.trim(),
+      });
+      if (res?.status === 401) {
+        showToast('Session expired — please Sign Out & Sign In again.', 'error');
+        return;
+      }
+      if (res && res.success !== false) {
+        const updatedItem = res.data || { id: certForm.id, title: certForm.title.trim(), issuedBy: certForm.issuedBy.trim(), imageUrl: certForm.imageUrl.trim() };
+        const nextList = certificates.map(c => (c.id === certForm.id ? updatedItem : c));
+        setCertificates(nextList);
+        localStorage.setItem('animex_live_certificates', JSON.stringify(nextList));
+        broadcastLiveUpdate('animex_live_certificates', nextList);
+        setCertForm({ title: '', issuedBy: '', imageUrl: '' });
+        showToast('Certificate updated & synced live!');
+      } else {
+        showToast(res?.message || 'Failed to update certificate.', 'error');
+      }
+    } else {
+      const res = await createCertificateApi({
+        title: certForm.title.trim(),
+        issuedBy: certForm.issuedBy.trim(),
+        imageUrl: certForm.imageUrl.trim() || undefined,
+      });
+      if (res?.status === 401) {
+        showToast('Session expired — please Sign Out & Sign In again.', 'error');
+        return;
+      }
+      if (res && res.success !== false && res.data) {
+        const nextList = [...certificates, res.data];
+        setCertificates(nextList);
+        localStorage.setItem('animex_live_certificates', JSON.stringify(nextList));
+        broadcastLiveUpdate('animex_live_certificates', nextList);
+        setCertForm({ title: '', issuedBy: '', imageUrl: '' });
+        showToast('New certificate added & synced live!');
+      } else {
+        showToast(res?.message || 'Failed to add certificate.', 'error');
+      }
+    }
+  };
+
+  const handleDeleteCertificate = async (id: string, title: string) => {
+    if (!window.confirm(`Remove certificate "${title}" from About Us page?`)) return;
+    const res = await deleteCertificateApi(id);
+    if (res?.status === 401) {
+      showToast('Session expired — please Sign Out & Sign In again.', 'error');
+      return;
+    }
+    if (res && res.success !== false) {
+      const nextList = certificates.filter(c => c.id !== id);
+      setCertificates(nextList);
+      localStorage.setItem('animex_live_certificates', JSON.stringify(nextList));
+      broadcastLiveUpdate('animex_live_certificates', nextList);
+      if (certForm.id === id) setCertForm({ title: '', issuedBy: '', imageUrl: '' });
+      showToast('Certificate removed from website.');
+    } else {
+      showToast(res?.message || 'Failed to remove certificate.', 'error');
+    }
+  };
+
   // Toast & Live Sync System
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
@@ -772,6 +1039,7 @@ export const App: React.FC = () => {
         reviewsData,
         usersData,
         healthData,
+        certsData,
       ] = await Promise.all([
         getProducts(),
         getDealers(),
@@ -784,9 +1052,11 @@ export const App: React.FC = () => {
         hasTabAccess('products') ? getReviewsApi() : Promise.resolve(null),
         currentPortalSession.isOwner ? fetchPortalUsersApi() : Promise.resolve(null),
         getBackendHealthApi(),
+        getCertificatesApi(),
       ]);
       if (healthData) setBackendHealth(healthData);
       if (viewsData) setSiteViews(viewsData);
+      if (Array.isArray(certsData) && certsData.length > 0) setCertificates(certsData);
       if (prodsData && Array.isArray(prodsData) && prodsData.length > 0) setProducts(prodsData);
       if (dealersData && Array.isArray(dealersData) && dealersData.length > 0) setDealers(dealersData);
       if (companyData) {
@@ -802,6 +1072,26 @@ export const App: React.FC = () => {
             Array.isArray(companyData.aboutGallery) && companyData.aboutGallery.length > 0
               ? companyData.aboutGallery
               : prev.aboutGallery,
+          directors:
+            Array.isArray(companyData.directors) && companyData.directors.length > 0
+              ? companyData.directors
+              : prev.directors,
+          aboutHighlights:
+            Array.isArray(companyData.aboutHighlights) && companyData.aboutHighlights.length > 0
+              ? companyData.aboutHighlights
+              : prev.aboutHighlights,
+          aboutMissionPoints:
+            Array.isArray(companyData.aboutMissionPoints) && companyData.aboutMissionPoints.length > 0
+              ? companyData.aboutMissionPoints
+              : prev.aboutMissionPoints,
+          aboutQualityPillars:
+            Array.isArray(companyData.aboutQualityPillars) && companyData.aboutQualityPillars.length > 0
+              ? companyData.aboutQualityPillars
+              : prev.aboutQualityPillars,
+          aboutQualitySteps:
+            Array.isArray(companyData.aboutQualitySteps) && companyData.aboutQualitySteps.length > 0
+              ? companyData.aboutQualitySteps
+              : prev.aboutQualitySteps,
         }));
       }
       if (Array.isArray(quotesData) && quotesData.length > 0) setQuotations(quotesData);
@@ -3041,161 +3331,1010 @@ export const App: React.FC = () => {
           )}
 
           {/* ========================================================= */}
-          {/* TAB: ABOUT US PAGE MEDIA & SOCIAL LINKS MANAGER           */}
+          {/* TAB: COMPLETE ABOUT US PAGE CMS (ALL 8 SECTIONS)          */}
           {/* ========================================================= */}
           {activeNav === 'about' && (
-            <div className="max-w-4xl space-y-6">
-              <div>
-                <h2 className="text-xl font-extrabold text-white">About Us Media, Videos &amp; Social Links</h2>
-                <p className="text-xs text-slate-400">
-                  Manage showcase videos, facility &amp; farm photo gallery, Google Maps link, and social channels shown on the website&apos;s About Us page &amp; footer.
-                </p>
+            <div className="max-w-5xl space-y-6">
+              {/* Top Action Header */}
+              <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-xl font-extrabold text-white flex items-center gap-2">
+                    <Building className="w-5 h-5 text-sky-400" />
+                    <span>Complete About Us Page Manager</span>
+                  </h2>
+                  <p className="text-xs text-slate-400 mt-1">
+                    Full access to Hero, Story, Vision &amp; Mission, Board of Directors, Quality Pillars, Videos, Photo Gallery, Certificates, Social Links &amp; CTA.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  <a
+                    href="https://animex-animal-health-care-private-limited.vercel.app/#/about"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-sky-300 transition-all"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>View Live About Us</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={saveFullAboutUs}
+                    disabled={isSavingAbout}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-extrabold shadow-lg shadow-emerald-600/25 transition-all"
+                  >
+                    <Check className="w-4 h-4" />
+                    <span>{isSavingAbout ? 'Saving...' : 'Save & Publish Full About Us'}</span>
+                  </button>
+                </div>
               </div>
 
-              {/* About Us Company Video, Gallery Photos & Social Links */}
-              <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-4">
+              {/* Section Filter Strip */}
+              <div className="flex flex-wrap gap-2">
+                {([
+                  { id: 'all', label: 'All Sections' },
+                  { id: 'hero', label: '1. Hero & Company' },
+                  { id: 'story', label: '2. Story, Vision & Mission' },
+                  { id: 'directors', label: `3. Directors (${companySettings.directors.length})` },
+                  { id: 'quality', label: '4. Quality & Process' },
+                  { id: 'media', label: `5. Videos (${companySettings.companyVideos.length}) & Photos (${companySettings.aboutGallery.length})` },
+                  { id: 'certificates', label: `6. Certificates (${certificates.length})` },
+                  { id: 'social', label: '7. Social, Maps & CTA' },
+                ] as { id: typeof aboutSubTab; label: string }[]).map(tab => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setAboutSubTab(tab.id)}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all ${
+                      aboutSubTab === tab.id
+                        ? 'bg-orange-500 text-white border-orange-500 shadow-md shadow-orange-500/20'
+                        : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700 hover:text-white'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* 1. HERO BANNER & CORPORATE IDENTITY */}
+              {(aboutSubTab === 'all' || aboutSubTab === 'hero') && (
+                <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-5">
+                  <div className="border-b border-slate-800 pb-3">
+                    <h3 className="text-base font-extrabold text-white">1. Hero Banner &amp; Corporate Identity</h3>
+                    <p className="text-xs text-slate-400">Top About Us banner title, description, CIN/ROC details &amp; 4 highlight boxes</p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">Company Legal Name</label>
+                      <input
+                        type="text"
+                        value={companySettings.name}
+                        onChange={e => setCompanySettings({ ...companySettings, name: e.target.value })}
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">Hero Top Badge</label>
+                      <input
+                        type="text"
+                        value={companySettings.aboutHeroBadge}
+                        onChange={e => setCompanySettings({ ...companySettings, aboutHeroBadge: e.target.value })}
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white"
+                      />
+                    </div>
+                  </div>
+
                   <div>
-                    <h3 className="text-lg font-extrabold text-white flex items-center gap-2">
-                      <Video className="w-5 h-5 text-sky-400" />
-                      <span>About Us Media (Video &amp; Photos) &amp; Social Links</span>
-                    </h3>
-                    <p className="text-xs text-slate-400 mt-0.5">
-                      Upload company facility/lab/farm photos, add your YouTube/MP4 company video, and update Instagram, Facebook &amp; YouTube footer links directly from here.
-                    </p>
+                    <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">Hero Intro Description</label>
+                    <textarea
+                      rows={3}
+                      value={companySettings.aboutHeroDescription}
+                      onChange={e => setCompanySettings({ ...companySettings, aboutHeroDescription: e.target.value })}
+                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">CIN</label>
+                      <input
+                        type="text"
+                        value={companySettings.cin}
+                        onChange={e => setCompanySettings({ ...companySettings, cin: e.target.value })}
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Incorporation Date</label>
+                      <input
+                        type="text"
+                        value={companySettings.incorporationDate}
+                        onChange={e => setCompanySettings({ ...companySettings, incorporationDate: e.target.value })}
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">ROC Office</label>
+                      <input
+                        type="text"
+                        value={companySettings.roc}
+                        onChange={e => setCompanySettings({ ...companySettings, roc: e.target.value })}
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Company Class</label>
+                      <input
+                        type="text"
+                        value={companySettings.classOfCompany}
+                        onChange={e => setCompanySettings({ ...companySettings, classOfCompany: e.target.value })}
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Primary Business Activity</label>
+                      <input
+                        type="text"
+                        value={companySettings.activity}
+                        onChange={e => setCompanySettings({ ...companySettings, activity: e.target.value })}
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Registered Office &amp; Depot Address</label>
+                    <input
+                      type="text"
+                      value={companySettings.address}
+                      onChange={e => setCompanySettings({ ...companySettings, address: e.target.value })}
+                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white"
+                    />
+                  </div>
+
+                  <div className="space-y-2 pt-2">
+                    <div className="text-xs font-extrabold text-sky-300 uppercase">4 Hero Highlight Cards (Right Side)</div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {companySettings.aboutHighlights.map((hl, idx) => (
+                        <div key={idx} className="p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
+                          <input
+                            type="text"
+                            value={hl.label}
+                            onChange={e =>
+                              setCompanySettings(prev => ({
+                                ...prev,
+                                aboutHighlights: prev.aboutHighlights.map((h, i) => (i === idx ? { ...h, label: e.target.value } : h)),
+                              }))
+                            }
+                            placeholder="Label (e.g. Incorporation Year)"
+                            className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-300"
+                          />
+                          <div className="grid grid-cols-2 gap-2">
+                            <input
+                              type="text"
+                              value={hl.value}
+                              onChange={e =>
+                                setCompanySettings(prev => ({
+                                  ...prev,
+                                  aboutHighlights: prev.aboutHighlights.map((h, i) => (i === idx ? { ...h, value: e.target.value } : h)),
+                                }))
+                              }
+                              placeholder="Main Value"
+                              className="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white"
+                            />
+                            <input
+                              type="text"
+                              value={hl.sub}
+                              onChange={e =>
+                                setCompanySettings(prev => ({
+                                  ...prev,
+                                  aboutHighlights: prev.aboutHighlights.map((h, i) => (i === idx ? { ...h, sub: e.target.value } : h)),
+                                }))
+                              }
+                              placeholder="Subtext"
+                              className="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-emerald-300"
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
+              )}
 
-                {/* Company Videos Showcase Gallery (5-6 Videos) */}
-                <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+              {/* 2. PURPOSE, STORY, VISION & MISSION */}
+              {(aboutSubTab === 'all' || aboutSubTab === 'story') && (
+                <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-4">
+                  <div className="border-b border-slate-800 pb-3">
+                    <h3 className="text-base font-extrabold text-white">2. Purpose, Story, Vision &amp; Mission</h3>
+                    <p className="text-xs text-slate-400">Edit About Us company story paragraphs, Vision statement &amp; Mission points</p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <div className="text-xs font-extrabold text-sky-300 uppercase tracking-wider">
-                        About Us Video Showcase ({companySettings.companyVideos?.length || 0} Videos Above Photo Gallery)
+                      <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Story Badge</label>
+                      <input
+                        type="text"
+                        value={companySettings.aboutStoryBadge}
+                        onChange={e => setCompanySettings({ ...companySettings, aboutStoryBadge: e.target.value })}
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Story Heading</label>
+                      <input
+                        type="text"
+                        value={companySettings.aboutStoryHeading}
+                        onChange={e => setCompanySettings({ ...companySettings, aboutStoryHeading: e.target.value })}
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Story Paragraph 1</label>
+                      <textarea
+                        rows={3}
+                        value={companySettings.aboutStoryPara1}
+                        onChange={e => setCompanySettings({ ...companySettings, aboutStoryPara1: e.target.value })}
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Story Paragraph 2</label>
+                      <textarea
+                        rows={3}
+                        value={companySettings.aboutStoryPara2}
+                        onChange={e => setCompanySettings({ ...companySettings, aboutStoryPara2: e.target.value })}
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Highlight Pill 1</label>
+                      <input
+                        type="text"
+                        value={companySettings.aboutStoryPill1}
+                        onChange={e => setCompanySettings({ ...companySettings, aboutStoryPill1: e.target.value })}
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Highlight Pill 2</label>
+                      <input
+                        type="text"
+                        value={companySettings.aboutStoryPill2}
+                        onChange={e => setCompanySettings({ ...companySettings, aboutStoryPill2: e.target.value })}
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold text-sky-300 uppercase mb-1">Our Vision</label>
+                    <textarea
+                      rows={2}
+                      value={companySettings.aboutVision}
+                      onChange={e => setCompanySettings({ ...companySettings, aboutVision: e.target.value })}
+                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label className="text-[10px] font-bold text-emerald-300 uppercase">Our Mission Points</label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCompanySettings(prev => ({
+                            ...prev,
+                            aboutMissionPoints: [...prev.aboutMissionPoints, 'New company mission commitment'],
+                          }))
+                        }
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-emerald-300 border border-slate-700"
+                      >
+                        <Plus className="w-3 h-3" /> Add Point
+                      </button>
+                    </div>
+                    {companySettings.aboutMissionPoints.map((pt, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={pt}
+                          onChange={e =>
+                            setCompanySettings(prev => ({
+                              ...prev,
+                              aboutMissionPoints: prev.aboutMissionPoints.map((m, i) => (i === idx ? e.target.value : m)),
+                            }))
+                          }
+                          className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                        />
+                        {companySettings.aboutMissionPoints.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCompanySettings(prev => ({
+                                ...prev,
+                                aboutMissionPoints: prev.aboutMissionPoints.filter((_, i) => i !== idx),
+                              }))
+                            }
+                            className="p-2 rounded-lg bg-slate-800 text-slate-400 hover:text-rose-400"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
-                      <p className="text-[11px] text-slate-400">
-                        Paste any YouTube watch/share link or MP4 video URL for each showcase video card.
-                      </p>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* 3. BOARD OF DIRECTORS */}
+              {(aboutSubTab === 'all' || aboutSubTab === 'directors') && (
+                <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                    <div>
+                      <h3 className="text-base font-extrabold text-white">3. Board of Directors</h3>
+                      <p className="text-xs text-slate-400">Add, reorder, or edit Directors, DIN numbers &amp; appointment dates</p>
                     </div>
                     <button
                       type="button"
                       onClick={() =>
                         setCompanySettings(prev => ({
                           ...prev,
-                          companyVideos: [
-                            ...(prev.companyVideos || []),
-                            {
-                              id: `vid-${Date.now()}`,
-                              title: 'New Product / Dairy Farm Video',
-                              caption: 'ANIMEX Veterinary Nutrition Demo',
-                              badge: 'Demo',
-                              url: '/videos/animex-company-showcase.mp4',
-                              poster: '/images/calcimex-gold.jpg',
-                            },
+                          directors: [
+                            ...prev.directors,
+                            { name: 'New Director', din: '00000000', designation: 'Director', dateOfAppointment: '2026' },
                           ],
                         }))
                       }
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-white shrink-0"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-sky-300"
                     >
-                      <Plus className="w-3.5 h-3.5 text-sky-400" />
-                      <span>Add Video Card</span>
+                      <Plus className="w-3.5 h-3.5" /> Add Director
                     </button>
                   </div>
 
-                  <div>
-                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
-                      Video Section Heading
-                    </label>
-                    <input
-                      type="text"
-                      value={companySettings.companyVideoTitle || ''}
-                      onChange={e => setCompanySettings({ ...companySettings, companyVideoTitle: e.target.value })}
-                      placeholder="Inside ANIMEX: Quality Labs, Formulations & Farm Walkthroughs"
-                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {(companySettings.companyVideos || []).map((vid, idx) => (
-                      <div key={vid.id} className="p-3.5 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[10px] font-extrabold text-sky-400 uppercase">Video #{idx + 1}</span>
-                          {(companySettings.companyVideos?.length || 0) > 1 && (
+                  <div className="space-y-3">
+                    {companySettings.directors.map((dir, idx) => (
+                      <div key={idx} className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                        <div className="sm:col-span-4">
+                          <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Director Full Name</label>
+                          <input
+                            type="text"
+                            value={dir.name}
+                            onChange={e =>
+                              setCompanySettings(prev => ({
+                                ...prev,
+                                directors: prev.directors.map((d, i) => (i === idx ? { ...d, name: e.target.value } : d)),
+                              }))
+                            }
+                            className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white"
+                          />
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">DIN</label>
+                          <input
+                            type="text"
+                            value={dir.din}
+                            onChange={e =>
+                              setCompanySettings(prev => ({
+                                ...prev,
+                                directors: prev.directors.map((d, i) => (i === idx ? { ...d, din: e.target.value } : d)),
+                              }))
+                            }
+                            className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-white"
+                          />
+                        </div>
+                        <div className="sm:col-span-3">
+                          <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Designation</label>
+                          <input
+                            type="text"
+                            value={dir.designation}
+                            onChange={e =>
+                              setCompanySettings(prev => ({
+                                ...prev,
+                                directors: prev.directors.map((d, i) => (i === idx ? { ...d, designation: e.target.value } : d)),
+                              }))
+                            }
+                            className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white"
+                          />
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Appointed</label>
+                          <input
+                            type="text"
+                            value={dir.dateOfAppointment}
+                            onChange={e =>
+                              setCompanySettings(prev => ({
+                                ...prev,
+                                directors: prev.directors.map((d, i) => (i === idx ? { ...d, dateOfAppointment: e.target.value } : d)),
+                              }))
+                            }
+                            className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white"
+                          />
+                        </div>
+                        <div className="sm:col-span-1 flex justify-end">
+                          {companySettings.directors.length > 1 && (
                             <button
                               type="button"
                               onClick={() =>
                                 setCompanySettings(prev => ({
                                   ...prev,
-                                  companyVideos: prev.companyVideos.filter((_, i) => i !== idx),
+                                  directors: prev.directors.filter((_, i) => i !== idx),
                                 }))
                               }
-                              className="p-1 rounded-lg bg-slate-800 hover:text-rose-400 text-slate-400"
-                              title="Remove Video"
+                              className="p-2 rounded-lg bg-slate-800 text-slate-400 hover:text-rose-400"
+                              title="Remove Director"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <Trash2 className="w-4 h-4" />
                             </button>
                           )}
                         </div>
-                        <div className="grid grid-cols-2 gap-2">
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* 4. QUALITY PILLARS & 3-STEP ASSURANCE */}
+              {(aboutSubTab === 'all' || aboutSubTab === 'quality') && (
+                <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-5">
+                  <div className="border-b border-slate-800 pb-3">
+                    <h3 className="text-base font-extrabold text-white">4. Quality Standards &amp; 3-Step Assurance</h3>
+                    <p className="text-xs text-slate-400">Edit the 4 Quality Pillar cards and 3 Manufacturing/Assurance steps</p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Section Badge</label>
+                      <input
+                        type="text"
+                        value={companySettings.aboutQualityBadge}
+                        onChange={e => setCompanySettings({ ...companySettings, aboutQualityBadge: e.target.value })}
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Section Heading</label>
+                      <input
+                        type="text"
+                        value={companySettings.aboutQualityTitle}
+                        onChange={e => setCompanySettings({ ...companySettings, aboutQualityTitle: e.target.value })}
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Section Subtitle</label>
+                    <input
+                      type="text"
+                      value={companySettings.aboutQualitySubtitle}
+                      onChange={e => setCompanySettings({ ...companySettings, aboutQualitySubtitle: e.target.value })}
+                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {companySettings.aboutQualityPillars.map((pil, idx) => (
+                      <div key={idx} className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
+                        <span className="text-[10px] font-bold text-emerald-400 uppercase">Quality Pillar #{idx + 1}</span>
+                        <input
+                          type="text"
+                          value={pil.title}
+                          onChange={e =>
+                            setCompanySettings(prev => ({
+                              ...prev,
+                              aboutQualityPillars: prev.aboutQualityPillars.map((p, i) => (i === idx ? { ...p, title: e.target.value } : p)),
+                            }))
+                          }
+                          className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white"
+                        />
+                        <textarea
+                          rows={2}
+                          value={pil.desc}
+                          onChange={e =>
+                            setCompanySettings(prev => ({
+                              ...prev,
+                              aboutQualityPillars: prev.aboutQualityPillars.map((p, i) => (i === idx ? { ...p, desc: e.target.value } : p)),
+                            }))
+                          }
+                          className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-300"
+                        />
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    {companySettings.aboutQualitySteps.map((st, idx) => (
+                      <div key={idx} className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] font-black text-orange-400 uppercase">STEP</span>
                           <input
                             type="text"
-                            value={vid.badge}
+                            value={st.step}
                             onChange={e =>
                               setCompanySettings(prev => ({
                                 ...prev,
-                                companyVideos: prev.companyVideos.map((v, i) => (i === idx ? { ...v, badge: e.target.value } : v)),
+                                aboutQualitySteps: prev.aboutQualitySteps.map((s, i) => (i === idx ? { ...s, step: e.target.value } : s)),
                               }))
                             }
-                            placeholder="Badge (e.g. Quality Lab)"
-                            className="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-white"
-                          />
-                          <input
-                            type="text"
-                            value={vid.title}
-                            onChange={e =>
-                              setCompanySettings(prev => ({
-                                ...prev,
-                                companyVideos: prev.companyVideos.map((v, i) => (i === idx ? { ...v, title: e.target.value } : v)),
-                              }))
-                            }
-                            placeholder="Video Title"
-                            className="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-white"
+                            className="w-14 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-[11px] font-mono text-white"
                           />
                         </div>
                         <input
                           type="text"
-                          value={vid.caption}
+                          value={st.title}
                           onChange={e =>
                             setCompanySettings(prev => ({
                               ...prev,
-                              companyVideos: prev.companyVideos.map((v, i) => (i === idx ? { ...v, caption: e.target.value } : v)),
+                              aboutQualitySteps: prev.aboutQualitySteps.map((s, i) => (i === idx ? { ...s, title: e.target.value } : s)),
                             }))
                           }
-                          placeholder="Short description"
-                          className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-white"
+                          className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white"
                         />
-                        <input
-                          type="text"
-                          value={vid.url}
+                        <textarea
+                          rows={3}
+                          value={st.desc}
                           onChange={e =>
                             setCompanySettings(prev => ({
                               ...prev,
-                              companyVideos: prev.companyVideos.map((v, i) => (i === idx ? { ...v, url: e.target.value } : v)),
+                              aboutQualitySteps: prev.aboutQualitySteps.map((s, i) => (i === idx ? { ...s, desc: e.target.value } : s)),
                             }))
                           }
-                          placeholder="YouTube URL or MP4 path (/videos/...)"
-                          className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[10px] font-mono text-slate-300"
+                          className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-300"
                         />
                       </div>
                     ))}
                   </div>
                 </div>
+              )}
 
-                {/* Social Media & Maps Links */}
-                <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3">
-                  <div className="text-xs font-extrabold text-emerald-300 uppercase tracking-wider">
-                    Footer Social Media &amp; Maps Links
+              {/* 5. VIDEOS & PHOTO GALLERY */}
+              {(aboutSubTab === 'all' || aboutSubTab === 'media') && (
+                <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-4">
+                    <div>
+                      <h3 className="text-base font-extrabold text-white flex items-center gap-2">
+                        <Video className="w-5 h-5 text-sky-400" />
+                        <span>5. Video Showcase &amp; Facility Photo Gallery</span>
+                      </h3>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        Edit video titles, YouTube/MP4 URLs, video poster photos &amp; facility photo gallery cards.
+                      </p>
+                    </div>
                   </div>
+
+                  {/* Company Videos Showcase Gallery */}
+                  <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-extrabold text-sky-300 uppercase tracking-wider">
+                          About Us Video Showcase ({companySettings.companyVideos?.length || 0} Videos)
+                        </div>
+                        <p className="text-[11px] text-slate-400">
+                          Paste any YouTube watch/shorts/live link or MP4 video URL + upload poster thumbnail.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCompanySettings(prev => ({
+                            ...prev,
+                            companyVideos: [
+                              ...(prev.companyVideos || []),
+                              {
+                                id: `vid-${Date.now()}`,
+                                title: 'New Product / Dairy Farm Video',
+                                caption: 'ANIMEX Veterinary Nutrition Demo',
+                                badge: 'Demo',
+                                url: '/videos/animex-company-showcase.mp4',
+                                poster: '/images/calcimex-gold.jpg',
+                              },
+                            ],
+                          }))
+                        }
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-white shrink-0"
+                      >
+                        <Plus className="w-3.5 h-3.5 text-sky-400" />
+                        <span>Add Video Card</span>
+                      </button>
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
+                        Video Section Heading
+                      </label>
+                      <input
+                        type="text"
+                        value={companySettings.companyVideoTitle || ''}
+                        onChange={e => setCompanySettings({ ...companySettings, companyVideoTitle: e.target.value })}
+                        placeholder="Inside ANIMEX: Quality Labs, Formulations & Farm Walkthroughs"
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {(companySettings.companyVideos || []).map((vid, idx) => (
+                        <div key={vid.id} className="p-3.5 rounded-xl bg-slate-900 border border-slate-800 space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[10px] font-extrabold text-sky-400 uppercase">Video #{idx + 1}</span>
+                            {(companySettings.companyVideos?.length || 0) > 1 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setCompanySettings(prev => ({
+                                    ...prev,
+                                    companyVideos: prev.companyVideos.filter((_, i) => i !== idx),
+                                  }))
+                                }
+                                className="p-1 rounded-lg bg-slate-800 hover:text-rose-400 text-slate-400"
+                                title="Remove Video"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-3">
+                            <img
+                              src={vid.poster || '/images/calcimex-gold.jpg'}
+                              alt={vid.title}
+                              className="w-16 h-12 rounded-lg object-cover bg-slate-800 border border-slate-700 shrink-0"
+                            />
+                            <div className="flex-1 min-w-0 flex flex-wrap items-center gap-2">
+                              <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-[10px] font-bold text-sky-300 cursor-pointer">
+                                <Upload className="w-3 h-3" />
+                                <span>Upload Poster</span>
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  onChange={e => handleVideoPosterFile(idx, e)}
+                                  className="hidden"
+                                />
+                              </label>
+                              <a
+                                href={resolvePublicMediaUrl(vid.url)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-emerald-300"
+                              >
+                                <ExternalLink className="w-3 h-3" />
+                                <span>Test Video</span>
+                              </a>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2">
+                            <input
+                              type="text"
+                              value={vid.badge}
+                              onChange={e =>
+                                setCompanySettings(prev => ({
+                                  ...prev,
+                                  companyVideos: prev.companyVideos.map((v, i) => (i === idx ? { ...v, badge: e.target.value } : v)),
+                                }))
+                              }
+                              placeholder="Badge (e.g. Quality Lab)"
+                              className="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-white"
+                            />
+                            <input
+                              type="text"
+                              value={vid.title}
+                              onChange={e =>
+                                setCompanySettings(prev => ({
+                                  ...prev,
+                                  companyVideos: prev.companyVideos.map((v, i) => (i === idx ? { ...v, title: e.target.value } : v)),
+                                }))
+                              }
+                              placeholder="Video Title"
+                              className="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-white"
+                            />
+                          </div>
+                          <input
+                            type="text"
+                            value={vid.caption}
+                            onChange={e =>
+                              setCompanySettings(prev => ({
+                                ...prev,
+                                companyVideos: prev.companyVideos.map((v, i) => (i === idx ? { ...v, caption: e.target.value } : v)),
+                              }))
+                            }
+                            placeholder="Short description"
+                            className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-white"
+                          />
+                          <input
+                            type="text"
+                            value={vid.url}
+                            onChange={e =>
+                              setCompanySettings(prev => ({
+                                ...prev,
+                                companyVideos: prev.companyVideos.map((v, i) => (i === idx ? { ...v, url: e.target.value } : v)),
+                              }))
+                            }
+                            placeholder="YouTube URL or MP4 path (/videos/...)"
+                            className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[10px] font-mono text-slate-300"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* About Us Facility & Field Photo Gallery */}
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Gallery Badge</label>
+                        <input
+                          type="text"
+                          value={companySettings.aboutGalleryBadge}
+                          onChange={e => setCompanySettings({ ...companySettings, aboutGalleryBadge: e.target.value })}
+                          className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Gallery Title</label>
+                        <input
+                          type="text"
+                          value={companySettings.aboutGalleryTitle}
+                          onChange={e => setCompanySettings({ ...companySettings, aboutGalleryTitle: e.target.value })}
+                          className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Gallery Subtitle</label>
+                        <input
+                          type="text"
+                          value={companySettings.aboutGallerySubtitle}
+                          onChange={e => setCompanySettings({ ...companySettings, aboutGallerySubtitle: e.target.value })}
+                          className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-extrabold text-amber-300 uppercase tracking-wider">
+                          About Us Photo Gallery ({companySettings.aboutGallery?.length || 0} Cards)
+                        </div>
+                        <p className="text-[11px] text-slate-400">
+                          Upload real office, plant, lab &amp; farm visit photos directly from your PC or paste image URLs.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCompanySettings(prev => ({
+                            ...prev,
+                            aboutGallery: [
+                              ...prev.aboutGallery,
+                              {
+                                id: `gal-${Date.now()}`,
+                                title: 'New Facility / Field Photo',
+                                caption: 'ANIMEX Animal Health Care Operations',
+                                badge: 'Facility',
+                                image: '/images/calcimex-gold.jpg',
+                              },
+                            ],
+                          }))
+                        }
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-white shrink-0"
+                      >
+                        <Plus className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>Add Photo Card</span>
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {(companySettings.aboutGallery || []).map((item, idx) => (
+                        <div key={item.id} className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3">
+                          <div className="flex items-start gap-3">
+                            <img
+                              src={item.image}
+                              alt={item.title}
+                              className="w-20 h-16 rounded-lg object-cover bg-slate-800 border border-slate-700 shrink-0"
+                            />
+                            <div className="flex-1 min-w-0 space-y-1.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[10px] font-extrabold text-slate-400 uppercase">
+                                  Photo Card #{idx + 1}
+                                </span>
+                                {(companySettings.aboutGallery?.length || 0) > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setCompanySettings(prev => ({
+                                        ...prev,
+                                        aboutGallery: prev.aboutGallery.filter((_, i) => i !== idx),
+                                      }))
+                                    }
+                                    className="p-1 rounded-lg bg-slate-800 hover:text-rose-400 text-slate-400"
+                                    title="Remove Photo Card"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                              <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-[10px] font-bold text-sky-300 cursor-pointer">
+                                <Upload className="w-3 h-3" />
+                                <span>Upload Photo</span>
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  onChange={e => handleAboutGalleryFile(idx, e)}
+                                  className="hidden"
+                                />
+                              </label>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2">
+                            <input
+                              type="text"
+                              value={item.badge}
+                              onChange={e =>
+                                setCompanySettings(prev => ({
+                                  ...prev,
+                                  aboutGallery: prev.aboutGallery.map((g, i) => (i === idx ? { ...g, badge: e.target.value } : g)),
+                                }))
+                              }
+                              placeholder="Badge (e.g. Head Office)"
+                              className="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-white"
+                            />
+                            <input
+                              type="text"
+                              value={item.title}
+                              onChange={e =>
+                                setCompanySettings(prev => ({
+                                  ...prev,
+                                  aboutGallery: prev.aboutGallery.map((g, i) => (i === idx ? { ...g, title: e.target.value } : g)),
+                                }))
+                              }
+                              placeholder="Card Title"
+                              className="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-white"
+                            />
+                          </div>
+
+                          <input
+                            type="text"
+                            value={item.caption}
+                            onChange={e =>
+                              setCompanySettings(prev => ({
+                                ...prev,
+                                aboutGallery: prev.aboutGallery.map((g, i) => (i === idx ? { ...g, caption: e.target.value } : g)),
+                              }))
+                            }
+                            placeholder="Short caption"
+                            className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-white"
+                          />
+
+                          <input
+                            type="text"
+                            value={item.image}
+                            onChange={e =>
+                              setCompanySettings(prev => ({
+                                ...prev,
+                                aboutGallery: prev.aboutGallery.map((g, i) => (i === idx ? { ...g, image: e.target.value } : g)),
+                              }))
+                            }
+                            placeholder="Or paste image URL (https://... or /images/...)"
+                            className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[10px] font-mono text-slate-300"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* 6. REGISTRATIONS & QUALITY CERTIFICATIONS CRUD */}
+              {(aboutSubTab === 'all' || aboutSubTab === 'certificates') && (
+                <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-5">
+                  <div className="border-b border-slate-800 pb-3">
+                    <h3 className="text-base font-extrabold text-white flex items-center gap-2">
+                      <Award className="w-5 h-5 text-emerald-400" />
+                      <span>6. Registrations &amp; Quality Certifications ({certificates.length})</span>
+                    </h3>
+                    <p className="text-xs text-slate-400">Add, edit, or remove ISO, GMP, ROC, or FSSAI certificates shown on About Us</p>
+                  </div>
+
+                  <form onSubmit={handleSaveCertificate} className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3">
+                    <div className="text-xs font-extrabold uppercase tracking-wider text-emerald-400">
+                      {certForm.id ? 'Edit Selected Certificate' : '+ Add New Certificate / Registration'}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <input
+                        type="text"
+                        value={certForm.title}
+                        onChange={e => setCertForm({ ...certForm, title: e.target.value })}
+                        placeholder="Certificate Title (e.g. ISO 9001:2015 Certified)"
+                        className="bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white"
+                      />
+                      <input
+                        type="text"
+                        value={certForm.issuedBy}
+                        onChange={e => setCertForm({ ...certForm, issuedBy: e.target.value })}
+                        placeholder="Issuing Authority / Details"
+                        className="bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white"
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-xs font-bold text-sky-300 cursor-pointer shrink-0">
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>Upload Certificate Photo</span>
+                        <input type="file" accept="image/*" onChange={handleCertificateImageFile} className="hidden" />
+                      </label>
+                      <input
+                        type="text"
+                        value={certForm.imageUrl}
+                        onChange={e => setCertForm({ ...certForm, imageUrl: e.target.value })}
+                        placeholder="Or paste certificate image URL (https://...)"
+                        className="flex-1 min-w-[200px] bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-xs font-mono text-slate-300"
+                      />
+                      <button
+                        type="submit"
+                        className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shrink-0"
+                      >
+                        {certForm.id ? 'Update Certificate' : 'Add Certificate'}
+                      </button>
+                      {certForm.id && (
+                        <button
+                          type="button"
+                          onClick={() => setCertForm({ title: '', issuedBy: '', imageUrl: '' })}
+                          className="px-3 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold"
+                        >
+                          Cancel
+                        </button>
+                      )}
+                    </div>
+                  </form>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {certificates.map(cert => (
+                      <div key={cert.id} className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3 flex flex-col justify-between">
+                        <div className="space-y-2">
+                          <img
+                            src={cert.imageUrl}
+                            alt={cert.title}
+                            className="w-full h-28 rounded-lg object-cover bg-slate-800 border border-slate-700"
+                          />
+                          <h4 className="text-xs font-extrabold text-white">{cert.title}</h4>
+                          <p className="text-[11px] text-slate-400">{cert.issuedBy}</p>
+                        </div>
+                        <div className="flex items-center gap-2 pt-2 border-t border-slate-800">
+                          <button
+                            type="button"
+                            onClick={() => setCertForm({ id: cert.id, title: cert.title, issuedBy: cert.issuedBy, imageUrl: cert.imageUrl })}
+                            className="flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-sky-300 flex items-center justify-center gap-1"
+                          >
+                            <Edit3 className="w-3 h-3" /> Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCertificate(cert.id, cert.title)}
+                            className="p-1.5 rounded-lg bg-slate-800 hover:text-rose-400 text-slate-400"
+                            title="Delete Certificate"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* 7. SOCIAL LINKS, GOOGLE MAPS & BOTTOM PARTNER CTA */}
+              {(aboutSubTab === 'all' || aboutSubTab === 'social') && (
+                <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-5">
+                  <div className="border-b border-slate-800 pb-3">
+                    <h3 className="text-base font-extrabold text-white">7. Social Media, Google Maps &amp; Partner CTA Banner</h3>
+                    <p className="text-xs text-slate-400">Links for Footer &amp; About Us Google Maps + bottom dealership banner copy</p>
+                  </div>
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Instagram Profile URL</label>
@@ -3258,160 +4397,43 @@ export const App: React.FC = () => {
                       />
                     </div>
                   </div>
-                </div>
 
-                {/* About Us Facility & Field Photo Gallery */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="space-y-3 pt-2 border-t border-slate-800">
                     <div>
-                      <div className="text-xs font-extrabold text-amber-300 uppercase tracking-wider">
-                        About Us Photo Gallery ({companySettings.aboutGallery?.length || 0} Cards)
-                      </div>
-                      <p className="text-[11px] text-slate-400">
-                        Upload real office, plant, lab &amp; farm visit photos directly from your PC or paste image URLs.
-                      </p>
+                      <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Bottom Partner CTA Heading</label>
+                      <input
+                        type="text"
+                        value={companySettings.aboutCtaTitle}
+                        onChange={e => setCompanySettings({ ...companySettings, aboutCtaTitle: e.target.value })}
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white"
+                      />
                     </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCompanySettings(prev => ({
-                          ...prev,
-                          aboutGallery: [
-                            ...prev.aboutGallery,
-                            {
-                              id: `gal-${Date.now()}`,
-                              title: 'New Facility / Field Photo',
-                              caption: 'ANIMEX Animal Health Care Operations',
-                              badge: 'Facility',
-                              image: '/images/calcimex-gold.jpg',
-                            },
-                          ],
-                        }))
-                      }
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-white shrink-0"
-                    >
-                      <Plus className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>Add Photo Card</span>
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {(companySettings.aboutGallery || []).map((item, idx) => (
-                      <div key={item.id} className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3">
-                        <div className="flex items-start gap-3">
-                          <img
-                            src={item.image}
-                            alt={item.title}
-                            className="w-20 h-16 rounded-lg object-cover bg-slate-800 border border-slate-700 shrink-0"
-                          />
-                          <div className="flex-1 min-w-0 space-y-1.5">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-[10px] font-extrabold text-slate-400 uppercase">
-                                Photo Card #{idx + 1}
-                              </span>
-                              {(companySettings.aboutGallery?.length || 0) > 1 && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setCompanySettings(prev => ({
-                                      ...prev,
-                                      aboutGallery: prev.aboutGallery.filter((_, i) => i !== idx),
-                                    }))
-                                  }
-                                  className="p-1 rounded-lg bg-slate-800 hover:text-rose-400 text-slate-400"
-                                  title="Remove Photo Card"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              )}
-                            </div>
-                            <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-[10px] font-bold text-sky-300 cursor-pointer">
-                              <Upload className="w-3 h-3" />
-                              <span>Upload Photo</span>
-                              <input
-                                type="file"
-                                accept="image/*"
-                                onChange={e => handleAboutGalleryFile(idx, e)}
-                                className="hidden"
-                              />
-                            </label>
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-2">
-                          <input
-                            type="text"
-                            value={item.badge}
-                            onChange={e =>
-                              setCompanySettings(prev => ({
-                                ...prev,
-                                aboutGallery: prev.aboutGallery.map((g, i) => (i === idx ? { ...g, badge: e.target.value } : g)),
-                              }))
-                            }
-                            placeholder="Badge (e.g. Head Office)"
-                            className="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-white"
-                          />
-                          <input
-                            type="text"
-                            value={item.title}
-                            onChange={e =>
-                              setCompanySettings(prev => ({
-                                ...prev,
-                                aboutGallery: prev.aboutGallery.map((g, i) => (i === idx ? { ...g, title: e.target.value } : g)),
-                              }))
-                            }
-                            placeholder="Card Title"
-                            className="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-white"
-                          />
-                        </div>
-
-                        <input
-                          type="text"
-                          value={item.caption}
-                          onChange={e =>
-                            setCompanySettings(prev => ({
-                              ...prev,
-                              aboutGallery: prev.aboutGallery.map((g, i) => (i === idx ? { ...g, caption: e.target.value } : g)),
-                            }))
-                          }
-                          placeholder="Short caption"
-                          className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-white"
-                        />
-
-                        <input
-                          type="text"
-                          value={item.image}
-                          onChange={e =>
-                            setCompanySettings(prev => ({
-                              ...prev,
-                              aboutGallery: prev.aboutGallery.map((g, i) => (i === idx ? { ...g, image: e.target.value } : g)),
-                            }))
-                          }
-                          placeholder="Or paste image URL (https://... or /images/...)"
-                          className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[10px] font-mono text-slate-300"
-                        />
-                      </div>
-                    ))}
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Bottom Partner CTA Description</label>
+                      <input
+                        type="text"
+                        value={companySettings.aboutCtaSubtitle}
+                        onChange={e => setCompanySettings({ ...companySettings, aboutCtaSubtitle: e.target.value })}
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white"
+                      />
+                    </div>
                   </div>
                 </div>
+              )}
 
-                <div className="pt-2">
-                  <button
-                    onClick={async () => {
-                      localStorage.setItem('animex_company_info', JSON.stringify(companySettings));
-                      broadcastLiveUpdate('animex_company_info', companySettings);
-                      const res = await updateCompanySettingsApi(companySettings);
-                      if (res && res.success !== false) {
-                        showToast('About Us media, social links & company settings synced live!');
-                      } else {
-                        showToast(res?.message || 'Saved locally, but backend sync failed.', 'error');
-                      }
-                    }}
-                    className="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all shadow-lg shadow-emerald-600/20"
-                  >
-                    Save &amp; Sync About Us Media &amp; Social Links
-                  </button>
-                </div>
+              {/* Bottom Save CTA */}
+              <div className="flex flex-wrap items-center justify-between gap-3 p-5 rounded-2xl bg-slate-900 border border-emerald-500/30 shadow-xl">
+                <span className="text-xs text-slate-300">
+                  Changes made across all About Us sections above save together and update the public website immediately.
+                </span>
+                <button
+                  type="button"
+                  onClick={saveFullAboutUs}
+                  disabled={isSavingAbout}
+                  className="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-extrabold shadow-lg shadow-emerald-600/25 transition-all"
+                >
+                  {isSavingAbout ? 'Publishing...' : 'Save & Publish Full About Us'}
+                </button>
               </div>
             </div>
           )}
