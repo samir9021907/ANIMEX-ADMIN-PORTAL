@@ -160,12 +160,21 @@ input[type="datetime-local"] {
   color: #475569 !important;
 }
 
-.portal-light-theme .text-white:not(.bg-orange-500):not(.bg-orange-600):not(.bg-emerald-500):not(.bg-emerald-600):not(.bg-blue-600):not(.bg-rose-500):not(.bg-rose-600):not(.bg-amber-500):not(.bg-sky-600):not(.bg-indigo-600):not(.bg-purple-600):not([class*="bg-gradient-"]) {
+.portal-light-theme [class*="from-slate-900"],
+.portal-light-theme [class*="from-slate-950"],
+.portal-light-theme [class*="from-\\[\\#0"] {
+  background-image: none !important;
+  background-color: #ffffff !important;
+}
+
+.portal-light-theme .text-white:not(.bg-orange-500):not(.bg-orange-600):not(.bg-emerald-500):not(.bg-emerald-600):not(.bg-blue-600):not(.bg-rose-500):not(.bg-rose-600):not(.bg-amber-500):not(.bg-sky-600):not(.bg-indigo-600):not(.bg-purple-600):not([class*="bg-gradient-"]:not([class*="/10"]):not([class*="/15"]):not([class*="/20"]):not([class*="from-slate-"])) {
   color: #0f172a;
 }
 
-.portal-light-theme :is(.bg-orange-500, .bg-orange-600, .bg-emerald-500, .bg-emerald-600, .bg-blue-600, .bg-rose-500, .bg-rose-600, .bg-amber-500, .bg-sky-600, .bg-indigo-600, .bg-purple-600, [class*="bg-gradient-to-"]) .text-white,
-.portal-light-theme :is(.bg-orange-500, .bg-orange-600, .bg-emerald-500, .bg-emerald-600, .bg-blue-600, .bg-rose-500, .bg-rose-600, .bg-amber-500, .bg-sky-600, .bg-indigo-600, .bg-purple-600, [class*="bg-gradient-to-"]) {
+.portal-light-theme :is(.bg-orange-500, .bg-orange-600, .bg-emerald-500, .bg-emerald-600, .bg-blue-600, .bg-rose-500, .bg-rose-600, .bg-amber-500, .bg-sky-600, .bg-indigo-600, .bg-purple-600) .text-white,
+.portal-light-theme :is(.bg-orange-500, .bg-orange-600, .bg-emerald-500, .bg-emerald-600, .bg-blue-600, .bg-rose-500, .bg-rose-600, .bg-amber-500, .bg-sky-600, .bg-indigo-600, .bg-purple-600),
+.portal-light-theme [class*="bg-gradient-"]:not([class*="/10"]):not([class*="/15"]):not([class*="/20"]):not([class*="from-slate-"]) .text-white,
+.portal-light-theme [class*="bg-gradient-"]:not([class*="/10"]):not([class*="/15"]):not([class*="/20"]):not([class*="from-slate-"]) {
   color: #ffffff !important;
 }
 
