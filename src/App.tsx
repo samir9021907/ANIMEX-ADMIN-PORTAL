@@ -100,10 +100,11 @@ import {
 
 export const App: React.FC = () => {
   // Authentication State & Portal Role Access
-  type NavTab = 'overview' | 'products' | 'dealers' | 'enquiries' | 'quotations' | 'diseases' | 'blogs' | 'settings' | 'subscribers' | 'system';
+  type NavTab = 'overview' | 'about' | 'products' | 'dealers' | 'enquiries' | 'quotations' | 'diseases' | 'blogs' | 'settings' | 'subscribers' | 'system';
 
   const PORTAL_TAB_OPTIONS: { id: NavTab; label: string }[] = [
     { id: 'overview', label: 'Dashboard Overview' },
+    { id: 'about', label: 'About Us & Media' },
     { id: 'products', label: 'Products Catalog' },
     { id: 'diseases', label: 'Disease Solutions' },
     { id: 'dealers', label: 'Stockists & Dealers' },
@@ -1828,6 +1829,7 @@ export const App: React.FC = () => {
                 topPad: false,
                 items: [
                   { id: 'overview', label: 'Dashboard Overview', icon: LayoutDashboard, chevron: true },
+                  { id: 'about', label: 'About Us & Media', icon: Building, count: (companySettings.companyVideos?.length || 0) + (companySettings.aboutGallery?.length || 0), badgeClass: 'text-sky-400' },
                   { id: 'products', label: 'Products Catalog', icon: Package, count: products.length, badgeClass: 'text-orange-400' },
                   { id: 'diseases', label: 'Disease Solutions', icon: Stethoscope, count: diseases.length, badgeClass: 'text-emerald-400' },
                   { id: 'dealers', label: 'Stockists & Dealers', icon: Users, count: dealers.length, badgeClass: 'text-sky-400' },
@@ -1954,7 +1956,7 @@ export const App: React.FC = () => {
             </button>
             <span className="hidden md:inline text-xs font-bold uppercase tracking-wider text-slate-400">Section:</span>
             <span className="text-xs sm:text-sm font-extrabold text-white capitalize bg-slate-800 px-2.5 sm:px-3 py-1 rounded-lg border border-slate-700 truncate">
-              {activeNav === 'overview' ? 'Dashboard' : activeNav}
+              {activeNav === 'overview' ? 'Dashboard' : activeNav === 'about' ? 'About Us & Media' : activeNav}
             </span>
           </div>
 
@@ -3039,130 +3041,15 @@ export const App: React.FC = () => {
           )}
 
           {/* ========================================================= */}
-          {/* TAB 7: COMPANY PROFILE & HOTLINE SETTINGS                 */}
+          {/* TAB: ABOUT US PAGE MEDIA & SOCIAL LINKS MANAGER           */}
           {/* ========================================================= */}
-          {activeNav === 'settings' && (
-            <div className="max-w-3xl space-y-6">
+          {activeNav === 'about' && (
+            <div className="max-w-4xl space-y-6">
               <div>
-                <h2 className="text-xl font-extrabold text-white">Company Hotline & Public Settings</h2>
-                <p className="text-xs text-slate-400">Update company phone numbers, address, and live announcement banner without modifying code</p>
-              </div>
-
-              <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-4">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1.5">
-                    Toll-Free Customer Number
-                  </label>
-                  <input
-                    type="text"
-                    value={companySettings.tollFree}
-                    onChange={e => setCompanySettings({ ...companySettings, tollFree: e.target.value })}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1.5">
-                    WhatsApp Order Hotline Number
-                  </label>
-                  <input
-                    type="text"
-                    value={companySettings.phone}
-                    onChange={e => setCompanySettings({ ...companySettings, phone: e.target.value })}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1.5">
-                    Official Corporate Email
-                  </label>
-                  <input
-                    type="email"
-                    value={companySettings.email}
-                    onChange={e => setCompanySettings({ ...companySettings, email: e.target.value })}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1.5">
-                      Company GSTIN (If GST Registered)
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. 27ABCDE1234F1Z5"
-                      value={companySettings.gstin || ''}
-                      onChange={e => setCompanySettings({ ...companySettings, gstin: e.target.value.toUpperCase() })}
-                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-xs font-mono text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1.5">
-                      Default Authorized Signatory
-                    </label>
-                    <input
-                      type="text"
-                      value={companySettings.signatoryName || ''}
-                      onChange={e => setCompanySettings({ ...companySettings, signatoryName: e.target.value })}
-                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1.5">
-                      Signatory Designation
-                    </label>
-                    <input
-                      type="text"
-                      value={companySettings.signatoryDesignation || ''}
-                      onChange={e => setCompanySettings({ ...companySettings, signatoryDesignation: e.target.value })}
-                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1.5">
-                    Registered Factory / Office Address
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={companySettings.address}
-                    onChange={e => setCompanySettings({ ...companySettings, address: e.target.value })}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1.5">
-                    Top Announcement Notice Banner
-                  </label>
-                  <input
-                    type="text"
-                    value={companySettings.announcement}
-                    onChange={e => setCompanySettings({ ...companySettings, announcement: e.target.value })}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
-                  />
-                </div>
-
-                <div className="pt-2">
-                  <button
-                    onClick={async () => {
-                      localStorage.setItem('animex_company_info', JSON.stringify(companySettings));
-                      broadcastLiveUpdate('animex_company_info', companySettings);
-                      const res = await updateCompanySettingsApi(companySettings);
-                      if (res && res.success !== false) {
-                        showToast('Company settings, About Us media & social links synced live!');
-                      } else {
-                        showToast(res?.message || 'Saved locally, but backend sync failed.', 'error');
-                      }
-                    }}
-                    className="px-5 py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold transition-all shadow-lg shadow-orange-500/25"
-                  >
-                    Save Changes &amp; Sync to Website
-                  </button>
-                </div>
+                <h2 className="text-xl font-extrabold text-white">About Us Media, Videos &amp; Social Links</h2>
+                <p className="text-xs text-slate-400">
+                  Manage showcase videos, facility &amp; farm photo gallery, Google Maps link, and social channels shown on the website&apos;s About Us page &amp; footer.
+                </p>
               </div>
 
               {/* About Us Company Video, Gallery Photos & Social Links */}
@@ -3523,6 +3410,135 @@ export const App: React.FC = () => {
                     className="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all shadow-lg shadow-emerald-600/20"
                   >
                     Save &amp; Sync About Us Media &amp; Social Links
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ========================================================= */}
+          {/* TAB 7: COMPANY PROFILE & HOTLINE SETTINGS                 */}
+          {/* ========================================================= */}
+          {activeNav === 'settings' && (
+            <div className="max-w-3xl space-y-6">
+              <div>
+                <h2 className="text-xl font-extrabold text-white">Company Hotline & Public Settings</h2>
+                <p className="text-xs text-slate-400">Update company phone numbers, address, and live announcement banner without modifying code</p>
+              </div>
+
+              <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-4">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1.5">
+                    Toll-Free Customer Number
+                  </label>
+                  <input
+                    type="text"
+                    value={companySettings.tollFree}
+                    onChange={e => setCompanySettings({ ...companySettings, tollFree: e.target.value })}
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1.5">
+                    WhatsApp Order Hotline Number
+                  </label>
+                  <input
+                    type="text"
+                    value={companySettings.phone}
+                    onChange={e => setCompanySettings({ ...companySettings, phone: e.target.value })}
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1.5">
+                    Official Corporate Email
+                  </label>
+                  <input
+                    type="email"
+                    value={companySettings.email}
+                    onChange={e => setCompanySettings({ ...companySettings, email: e.target.value })}
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1.5">
+                      Company GSTIN (If GST Registered)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 27ABCDE1234F1Z5"
+                      value={companySettings.gstin || ''}
+                      onChange={e => setCompanySettings({ ...companySettings, gstin: e.target.value.toUpperCase() })}
+                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-xs font-mono text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1.5">
+                      Default Authorized Signatory
+                    </label>
+                    <input
+                      type="text"
+                      value={companySettings.signatoryName || ''}
+                      onChange={e => setCompanySettings({ ...companySettings, signatoryName: e.target.value })}
+                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1.5">
+                      Signatory Designation
+                    </label>
+                    <input
+                      type="text"
+                      value={companySettings.signatoryDesignation || ''}
+                      onChange={e => setCompanySettings({ ...companySettings, signatoryDesignation: e.target.value })}
+                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1.5">
+                    Registered Factory / Office Address
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={companySettings.address}
+                    onChange={e => setCompanySettings({ ...companySettings, address: e.target.value })}
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1.5">
+                    Top Announcement Notice Banner
+                  </label>
+                  <input
+                    type="text"
+                    value={companySettings.announcement}
+                    onChange={e => setCompanySettings({ ...companySettings, announcement: e.target.value })}
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white"
+                  />
+                </div>
+
+                <div className="pt-2">
+                  <button
+                    onClick={async () => {
+                      localStorage.setItem('animex_company_info', JSON.stringify(companySettings));
+                      broadcastLiveUpdate('animex_company_info', companySettings);
+                      const res = await updateCompanySettingsApi(companySettings);
+                      if (res && res.success !== false) {
+                        showToast('Company hotline & public settings synced live!');
+                      } else {
+                        showToast(res?.message || 'Saved locally, but backend sync failed.', 'error');
+                      }
+                    }}
+                    className="px-5 py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold transition-all shadow-lg shadow-orange-500/25"
+                  >
+                    Save Changes &amp; Sync to Website
                   </button>
                 </div>
               </div>
