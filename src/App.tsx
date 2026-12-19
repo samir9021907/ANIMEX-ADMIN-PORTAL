@@ -46,13 +46,12 @@ import {
   Image as ImageIcon,
   Camera,
   FileText,
-  Star,
   Video,
   Award,
   Sun,
   Moon
 } from 'lucide-react';
-import { Product, Dealer, Enquiry, AnimalType, Disease, Blog, Quotation, QuotationStatus, PortalAccessUser, ProductReview } from './types';
+import { Product, Dealer, Enquiry, AnimalType, Disease, Blog, Quotation, QuotationStatus, PortalAccessUser } from './types';
 import { QuotationManager, QuotationPrefillSeed } from './components/QuotationManager';
 import { QuotationPreviewModal } from './components/QuotationPreviewModal';
 import { PRODUCTS, CATEGORIES, DEALERS, DISEASES, BLOGS, COMPANY_DETAILS, CERTIFICATES } from './data/seedData';
@@ -69,9 +68,6 @@ import {
   createProductApi, 
   updateProductApi, 
   deleteProductApi,
-  getReviewsApi,
-  updateReviewApi,
-  deleteReviewApi,
   getDealers, 
   registerDealerApi,
   updateDealerApi,
@@ -99,6 +95,8 @@ import {
   saveQuotationApi,
   updateQuotationStatusApi,
   deleteQuotationApi,
+  getCustomerUsersApi,
+  CustomerAccountItem,
   getWebsiteViewsApi,
   getBackendHealthApi,
   SiteVisitStats,
@@ -119,7 +117,7 @@ export const App: React.FC = () => {
     { id: 'blogs', label: 'Veterinary Articles' },
     { id: 'enquiries', label: 'Customer Inquiries' },
     { id: 'quotations', label: 'Quotations & PDF' },
-    { id: 'subscribers', label: 'Footer Leads & Emails' },
+    { id: 'subscribers', label: 'Footer Leads & Accounts' },
     { id: 'settings', label: 'Hotline & Portal Access' },
     { id: 'system', label: 'Neon Cloud Database' },
   ];
@@ -128,7 +126,7 @@ export const App: React.FC = () => {
     return localStorage.getItem('animex_admin_auth') === 'true' && Boolean(getAuthToken());
   });
   const [portalUsers, setPortalUsers] = useState<PortalAccessUser[]>([]);
-  const [reviews, setReviews] = useState<ProductReview[]>([]);
+  const [customerUsers, setCustomerUsers] = useState<CustomerAccountItem[]>([]);
   const [currentPortalSession, setCurrentPortalSession] = useState<{
     name: string;
     role: string;
@@ -1071,7 +1069,7 @@ export const App: React.FC = () => {
         viewsData,
         companyData,
         quotesData,
-        reviewsData,
+        customersData,
         usersData,
         healthData,
         certsData,
@@ -1084,7 +1082,7 @@ export const App: React.FC = () => {
         getWebsiteViewsApi(force),
         getCompanySettingsApi(),
         hasTabAccess('quotations') ? getQuotationsApi() : Promise.resolve(null),
-        hasTabAccess('products') ? getReviewsApi() : Promise.resolve(null),
+        hasTabAccess('subscribers') || hasTabAccess('overview') ? getCustomerUsersApi() : Promise.resolve(null),
         currentPortalSession.isOwner ? fetchPortalUsersApi() : Promise.resolve(null),
         getBackendHealthApi(),
         getCertificatesApi(),
@@ -1130,7 +1128,7 @@ export const App: React.FC = () => {
         }));
       }
       if (Array.isArray(quotesData) && quotesData.length > 0) setQuotations(quotesData);
-      if (Array.isArray(reviewsData)) setReviews(reviewsData);
+      if (Array.isArray(customersData)) setCustomerUsers(customersData);
       if (Array.isArray(usersData)) setPortalUsers(usersData);
       if (enqsData && Array.isArray(enqsData) && enqsData.length > 0) {
         const realEnquiries = enqsData.filter((e: any) => e.message !== 'FOOTER_NEWSLETTER_SUBSCRIPTION');
@@ -2178,7 +2176,7 @@ export const App: React.FC = () => {
                   { id: 'blogs', label: 'Veterinary Articles', icon: BookOpen, count: blogs.length, badgeClass: 'text-blue-400' },
                   { id: 'enquiries', label: 'Customer Inquiries', icon: MessageSquare, count: enquiries.length, badgeClass: 'text-amber-400' },
                   { id: 'quotations', label: 'Quotations & PDF', icon: FileText, count: quotations.length, badgeClass: 'text-emerald-400' },
-                  { id: 'subscribers', label: 'Footer Leads & Emails', icon: Mail, count: subscribers.length, badgeClass: 'text-purple-400' },
+                  { id: 'subscribers', label: 'Footer Leads & Accounts', icon: Mail, count: subscribers.length + customerUsers.length, badgeClass: 'text-purple-400' },
                 ],
               },
               {
@@ -2541,53 +2539,63 @@ export const App: React.FC = () => {
               {/* Quick Action Hub */}
               <div className="p-6 rounded-3xl bg-slate-900/80 border border-slate-800">
                 <h3 className="text-sm font-extrabold uppercase tracking-wider text-slate-200 mb-4">
-                  Quick Owner Management Actions
+                  Quick Management Actions
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-                  <button
-                    onClick={() => selectNav('quotations')}
-                    className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 hover:border-amber-500/50 text-left transition-all group"
-                  >
-                    <FileText className="w-5 h-5 text-amber-400 mb-2 group-hover:scale-110 transition-transform" />
-                    <p className="text-xs font-extrabold text-white">Create Quotation PDF</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">Branded A4 estimate with logo</p>
-                  </button>
+                  {hasTabAccess('quotations') && (
+                    <button
+                      onClick={() => selectNav('quotations')}
+                      className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 hover:border-amber-500/50 text-left transition-all group"
+                    >
+                      <FileText className="w-5 h-5 text-amber-400 mb-2 group-hover:scale-110 transition-transform" />
+                      <p className="text-xs font-extrabold text-white">Create Quotation PDF</p>
+                      <p className="text-[11px] text-slate-400 mt-0.5">Branded A4 estimate with logo</p>
+                    </button>
+                  )}
 
-                  <button
-                    onClick={() => openProductModal()}
-                    className="p-4 rounded-2xl bg-orange-500/10 border border-orange-500/20 hover:border-orange-500/50 text-left transition-all group"
-                  >
-                    <Plus className="w-5 h-5 text-orange-400 mb-2 group-hover:scale-110 transition-transform" />
-                    <p className="text-xs font-extrabold text-white">Add New Product</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">Publish new supplement formulation</p>
-                  </button>
+                  {hasTabAccess('products') && (
+                    <button
+                      onClick={() => openProductModal()}
+                      className="p-4 rounded-2xl bg-orange-500/10 border border-orange-500/20 hover:border-orange-500/50 text-left transition-all group"
+                    >
+                      <Plus className="w-5 h-5 text-orange-400 mb-2 group-hover:scale-110 transition-transform" />
+                      <p className="text-xs font-extrabold text-white">Add New Product</p>
+                      <p className="text-[11px] text-slate-400 mt-0.5">Publish new supplement formulation</p>
+                    </button>
+                  )}
 
-                  <button
-                    onClick={() => openDealerModal()}
-                    className="p-4 rounded-2xl bg-sky-500/10 border border-sky-500/20 hover:border-sky-500/50 text-left transition-all group"
-                  >
-                    <Users className="w-5 h-5 text-sky-400 mb-2 group-hover:scale-110 transition-transform" />
-                    <p className="text-xs font-extrabold text-white">Add New Stockist</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">Register approved medical store</p>
-                  </button>
+                  {hasTabAccess('dealers') && (
+                    <button
+                      onClick={() => openDealerModal()}
+                      className="p-4 rounded-2xl bg-sky-500/10 border border-sky-500/20 hover:border-sky-500/50 text-left transition-all group"
+                    >
+                      <Users className="w-5 h-5 text-sky-400 mb-2 group-hover:scale-110 transition-transform" />
+                      <p className="text-xs font-extrabold text-white">Add New Stockist</p>
+                      <p className="text-[11px] text-slate-400 mt-0.5">Register approved medical store</p>
+                    </button>
+                  )}
 
-                  <button
-                    onClick={() => openDiseaseModal()}
-                    className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 hover:border-emerald-500/50 text-left transition-all group"
-                  >
-                    <Stethoscope className="w-5 h-5 text-emerald-400 mb-2 group-hover:scale-110 transition-transform" />
-                    <p className="text-xs font-extrabold text-white">Add Disease Solution</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">New symptoms & cure guide</p>
-                  </button>
+                  {hasTabAccess('diseases') && (
+                    <button
+                      onClick={() => openDiseaseModal()}
+                      className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 hover:border-emerald-500/50 text-left transition-all group"
+                    >
+                      <Stethoscope className="w-5 h-5 text-emerald-400 mb-2 group-hover:scale-110 transition-transform" />
+                      <p className="text-xs font-extrabold text-white">Add Disease Solution</p>
+                      <p className="text-[11px] text-slate-400 mt-0.5">New symptoms & cure guide</p>
+                    </button>
+                  )}
 
-                  <button
-                    onClick={() => openBlogModal()}
-                    className="p-4 rounded-2xl bg-purple-500/10 border border-purple-500/20 hover:border-purple-500/50 text-left transition-all group"
-                  >
-                    <BookOpen className="w-5 h-5 text-purple-400 mb-2 group-hover:scale-110 transition-transform" />
-                    <p className="text-xs font-extrabold text-white">Publish New Article</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">Livestock research advice</p>
-                  </button>
+                  {hasTabAccess('blogs') && (
+                    <button
+                      onClick={() => openBlogModal()}
+                      className="p-4 rounded-2xl bg-purple-500/10 border border-purple-500/20 hover:border-purple-500/50 text-left transition-all group"
+                    >
+                      <BookOpen className="w-5 h-5 text-purple-400 mb-2 group-hover:scale-110 transition-transform" />
+                      <p className="text-xs font-extrabold text-white">Publish New Article</p>
+                      <p className="text-[11px] text-slate-400 mt-0.5">Livestock research advice</p>
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -2788,98 +2796,6 @@ export const App: React.FC = () => {
                     </tbody>
                   </table>
                 </div>
-              </div>
-
-              {/* Product Customer Reviews & Ratings Moderation */}
-              <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
-                      <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-                      <span>Customer Reviews &amp; Ratings Moderation ({reviews.length})</span>
-                    </h3>
-                    <p className="text-[11px] text-slate-400">
-                      Approve, hide, mark verified, or remove farmer reviews shown on the public website.
-                    </p>
-                  </div>
-                </div>
-
-                {reviews.length === 0 ? (
-                  <p className="text-xs text-slate-500">No product reviews recorded yet.</p>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {reviews.map((rev) => {
-                      const prodTitle = products.find((p) => p.id === rev.productId)?.title || rev.productId;
-                      return (
-                        <div key={rev.id} className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2 text-xs">
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <div className="font-extrabold text-white">{rev.reviewerName} <span className="text-[10px] text-slate-400 font-normal">({rev.location})</span></div>
-                              <div className="text-[10px] text-sky-400 font-semibold">{prodTitle}</div>
-                            </div>
-                            <div className="flex items-center gap-1 text-amber-400 font-bold shrink-0">
-                              <Star className="w-3.5 h-3.5 fill-amber-400" />
-                              <span>{rev.rating}.0</span>
-                            </div>
-                          </div>
-                          <p className="text-[11px] text-slate-300 leading-relaxed">"{rev.comment}"</p>
-                          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
-                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                              rev.status === 'APPROVED'
-                                ? 'bg-emerald-500/15 text-emerald-300'
-                                : 'bg-slate-800 text-slate-400'
-                            }`}>
-                              {rev.status} {rev.verified ? '• Verified' : ''}
-                            </span>
-                            <div className="flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  const nextStatus = rev.status === 'APPROVED' ? 'HIDDEN' : 'APPROVED';
-                                  const res = await updateReviewApi(rev.id, { status: nextStatus });
-                                  if (res?.success !== false) {
-                                    setReviews(prev => prev.map(r => r.id === rev.id ? { ...r, status: nextStatus } : r));
-                                    showToast(`Review marked ${nextStatus}.`);
-                                  }
-                                }}
-                                className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-200"
-                              >
-                                {rev.status === 'APPROVED' ? 'Hide' : 'Approve'}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  const res = await updateReviewApi(rev.id, { verified: !rev.verified });
-                                  if (res?.success !== false) {
-                                    setReviews(prev => prev.map(r => r.id === rev.id ? { ...r, verified: !rev.verified } : r));
-                                    showToast(rev.verified ? 'Verified badge removed.' : 'Marked as Verified Buyer!');
-                                  }
-                                }}
-                                className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-[10px] font-bold text-emerald-300"
-                              >
-                                {rev.verified ? 'Unverify' : 'Verify'}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  const res = await deleteReviewApi(rev.id);
-                                  if (res?.success !== false) {
-                                    setReviews(prev => prev.filter(r => r.id !== rev.id));
-                                    showToast('Review deleted.', 'error');
-                                  }
-                                }}
-                                className="p-1.5 rounded-lg bg-slate-800 hover:text-rose-400 text-slate-400"
-                                title="Delete Review"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
               </div>
             </div>
           )}
@@ -4973,6 +4889,63 @@ export const App: React.FC = () => {
                 </table>
                 </div>
               </div>
+
+              {/* Registered Website Customer / Farmer Accounts (Read-Only from customer_users table) */}
+              <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                  <div>
+                    <h3 className="text-base font-extrabold text-white flex items-center gap-2">
+                      <Users className="w-4 h-4 text-sky-400" />
+                      <span>Registered Website Customer Accounts ({customerUsers.length})</span>
+                    </h3>
+                    <p className="text-xs text-slate-400">
+                      Farmers, dairy owners, and buyers signed up via the public website Sign In / Sign Up portal
+                    </p>
+                  </div>
+                </div>
+
+                {customerUsers.length === 0 ? (
+                  <p className="text-xs text-slate-500">No registered customer website accounts yet.</p>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {customerUsers.map(cu => {
+                      const digits = String(cu.phone || '').replace(/\D/g, '');
+                      const waNum = digits.length === 10 ? `91${digits}` : digits;
+                      return (
+                        <div key={cu.id} className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2 text-xs">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="font-extrabold text-white truncate">{cu.fullName}</div>
+                              <div className="text-[10px] font-bold text-sky-400">{cu.role}</div>
+                            </div>
+                            {cu.createdAt && (
+                              <span className="text-[10px] text-slate-400 shrink-0">{cu.createdAt}</span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-slate-300 space-y-0.5 font-mono">
+                            {cu.phone && <div>+91 {digits.slice(-10)}</div>}
+                            {cu.email && <div className="truncate font-sans text-slate-400">{cu.email}</div>}
+                            {cu.district && <div className="font-sans text-slate-400">District: {cu.district}</div>}
+                          </div>
+                          {waNum && (
+                            <div className="pt-2 border-t border-slate-800 flex justify-end">
+                              <a
+                                href={`https://wa.me/${waNum}?text=${encodeURIComponent(`Namaskar ${cu.fullName}, thank you for registering on ANIMEX Animal Health Care!`)}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold"
+                              >
+                                <Send className="w-3 h-3" />
+                                <span>WhatsApp</span>
+                              </a>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
@@ -5017,8 +4990,8 @@ export const App: React.FC = () => {
                     <p className="text-2xl font-black text-white mt-1">{dealers.length} Records</p>
                   </div>
                   <div className="p-4 rounded-xl bg-slate-800/80 border border-slate-700">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase">Enquiries &amp; Reviews</span>
-                    <p className="text-2xl font-black text-white mt-1">{enquiries.length} / {reviews.length}</p>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase">Enquiries &amp; Articles</span>
+                    <p className="text-2xl font-black text-white mt-1">{enquiries.length} / {blogs.length}</p>
                   </div>
                 </div>
 
@@ -5375,7 +5348,7 @@ export const App: React.FC = () => {
                   Target Animals
                 </label>
                 <div className="flex flex-wrap gap-2">
-                  {(['COW', 'BUFFALO', 'GOAT', 'SHEEP', 'POULTRY', 'HORSE', 'PET'] as AnimalType[]).map(animal => (
+                  {(['COW', 'BUFFALO', 'GOAT', 'SHEEP', 'POULTRY', 'HORSE', 'CAMEL', 'PIG', 'PET'] as AnimalType[]).map(animal => (
                     <button
                       type="button"
                       key={animal}
@@ -5453,7 +5426,7 @@ export const App: React.FC = () => {
 
                 {productForm.variants.length > 0 && (
                   <div className="space-y-1.5 pt-1">
-                    <span className="text-[10px] font-bold text-slate-400 block">Pack Sizes &amp; Per-Pack MRP (Syncs Dynamically on Product Page):</span>
+                    <span className="text-[10px] font-bold text-slate-400 block">Pack Sizes &amp; Per-Pack Price (Syncs Dynamically on Product Page):</span>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {productForm.variants.map((v, idx) => (
                         <div
@@ -5463,7 +5436,7 @@ export const App: React.FC = () => {
                           <span className="font-bold text-sky-300 truncate flex-1">{v}</span>
                           <input
                             type="text"
-                            placeholder="MRP e.g. ₹195"
+                            placeholder="Price e.g. ₹195"
                             value={productForm.variantMrps[v] || ''}
                             onChange={e => setProductForm(prev => ({
                               ...prev,
@@ -5618,7 +5591,7 @@ export const App: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
-                    Indicative MRP / Pack Rate
+                    Indicative Price / Pack Rate
                   </label>
                   <input
                     type="text"
@@ -5640,19 +5613,6 @@ export const App: React.FC = () => {
                     className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs"
                   />
                 </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
-                  Product Usage Demo Video URL (YouTube / MP4)
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. /videos/animex-company-showcase.mp4 or YouTube embed link"
-                  value={productForm.videoUrl}
-                  onChange={e => setProductForm({ ...productForm, videoUrl: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-xs"
-                />
               </div>
 
               {/* RELATED DISEASES / HEALTH CONDITIONS */}
@@ -5969,7 +5929,7 @@ export const App: React.FC = () => {
                   Target Animals
                 </label>
                 <div className="flex flex-wrap gap-2">
-                  {(['COW', 'BUFFALO', 'GOAT', 'SHEEP', 'POULTRY', 'HORSE', 'PET'] as AnimalType[]).map(animal => (
+                  {(['COW', 'BUFFALO', 'GOAT', 'SHEEP', 'POULTRY', 'HORSE', 'CAMEL', 'PIG', 'PET'] as AnimalType[]).map(animal => (
                     <button
                       type="button"
                       key={animal}
@@ -6128,6 +6088,7 @@ export const App: React.FC = () => {
                     'Gut & Rumen Health',
                     'Udder Health & Immunity',
                     'Heat Stress & Summer Care',
+                    'Liver & Metabolism',
                     'Livestock Nutrition',
                   ].map(cat => (
                     <button
@@ -6213,6 +6174,29 @@ export const App: React.FC = () => {
                       className="hidden"
                     />
                   </label>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                  <select
+                    value={blogForm.coverImage.startsWith('/images/') ? blogForm.coverImage : ''}
+                    onChange={e => setBlogForm({ ...blogForm, coverImage: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-800 border border-slate-700 text-white rounded-xl text-[11px]"
+                  >
+                    <option value="">-- Preset Farm / Formulation Cover --</option>
+                    <option value="/images/animals/cow-dairy-herd.jpg">Sunlit Dairy Cow Herd (Mastitis/Udder)</option>
+                    <option value="/images/animals/buffalo-pasture.jpg">Green Pasture Holstein Dairy Cows</option>
+                    <option value="/images/animals/goat-farm.jpg">Indian Goat &amp; Sheep Farm</option>
+                    <option value="/images/calcimex-gel.jpg">CALCIMEX GEL ADVANCE</option>
+                    <option value="/images/milkymex-ds.jpg">MILKYMEX-DS Chelated Minerals</option>
+                    <option value="/images/rumen-mex.jpg">RUMEN MEX Digestive Tonic</option>
+                    <option value="/images/animex-liv.jpg">ANIMEX LIV Liver Tonic</option>
+                  </select>
+                  <input
+                    type="text"
+                    placeholder="Or paste /images/... or https://..."
+                    value={blogForm.coverImage.startsWith('data:image') ? '' : blogForm.coverImage}
+                    onChange={e => setBlogForm({ ...blogForm, coverImage: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-800 border border-slate-700 text-white rounded-xl text-[11px]"
+                  />
                 </div>
               </div>
 

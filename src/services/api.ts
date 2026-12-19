@@ -422,6 +422,26 @@ export const updateQuotationStatusApi = (id: string, status: string) =>
 export const deleteQuotationApi = (id: string) =>
   requestJson(`/quotations/${id}`, { method: 'DELETE' });
 
+// ─── WEBSITE CUSTOMER ACCOUNTS (READ-ONLY PORTAL VISIBILITY) ───────────────
+export interface CustomerAccountItem {
+  id: string;
+  fullName: string;
+  phone: string;
+  email: string;
+  district: string;
+  role: string;
+  avatarUrl?: string;
+  createdAt?: string;
+}
+
+export const getCustomerUsersApi = async (): Promise<CustomerAccountItem[] | null> => {
+  const res = await requestJson('/customer-auth/users', { cache: 'no-store' });
+  if (res && res.success !== false && Array.isArray(res.data)) {
+    return res.data;
+  }
+  return null;
+};
+
 // ─── WEBSITE ANALYTICS (VIEWS & VISITORS) ──────────────────────────────────
 export interface SiteVisitStats {
   totalViews: number;
