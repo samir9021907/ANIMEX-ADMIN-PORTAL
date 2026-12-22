@@ -195,6 +195,7 @@ input[type="datetime-local"] {
   color: #047857 !important;
 }
 
+.portal-light-theme .text-sky-200,
 .portal-light-theme .text-sky-300,
 .portal-light-theme .text-sky-400,
 .portal-light-theme .text-blue-300,
@@ -202,14 +203,22 @@ input[type="datetime-local"] {
   color: #0369a1 !important;
 }
 
+.portal-light-theme .text-purple-300,
+.portal-light-theme .text-purple-400 {
+  color: #6d28d9 !important;
+}
+
 .portal-light-theme .text-orange-300,
 .portal-light-theme .text-orange-400 {
   color: #c2410c !important;
 }
 
+.portal-light-theme .text-amber-200,
+.portal-light-theme .text-amber-200\/90,
 .portal-light-theme .text-amber-300,
+.portal-light-theme .text-amber-300\/90,
 .portal-light-theme .text-amber-400 {
-  color: #b45309 !important;
+  color: #92400e !important;
 }
 
 .portal-light-theme .text-rose-200,
@@ -223,9 +232,6 @@ input[type="datetime-local"] {
 }
 .portal-light-theme .text-rose-200\/90 {
   color: #be123c !important;
-}
-.portal-light-theme .text-amber-200\/90 {
-  color: #b45309 !important;
 }
 
 /* Custom scrollbar */
