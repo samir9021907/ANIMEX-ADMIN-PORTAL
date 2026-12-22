@@ -119,6 +119,17 @@ input[type="datetime-local"] {
   background-color: #e2e8f0 !important;
 }
 
+.portal-light-theme .hover\:bg-slate-800\/80:hover,
+.portal-light-theme .hover\:bg-slate-800\/60:hover,
+.portal-light-theme .hover\:bg-slate-800\/50:hover {
+  background-color: #f1f5f9 !important;
+}
+
+.portal-light-theme .hover\:bg-slate-800\/40:hover,
+.portal-light-theme tbody tr:hover {
+  background-color: #f8fafc !important;
+}
+
 .portal-light-theme .border-slate-800,
 .portal-light-theme .border-slate-800\/60,
 .portal-light-theme .border-slate-800\/70,
@@ -167,8 +178,9 @@ input[type="datetime-local"] {
   background-color: #ffffff !important;
 }
 
-.portal-light-theme .text-white:not(.bg-orange-500):not(.bg-orange-600):not(.bg-emerald-500):not(.bg-emerald-600):not(.bg-blue-600):not(.bg-rose-500):not(.bg-rose-600):not(.bg-amber-500):not(.bg-sky-600):not(.bg-indigo-600):not(.bg-purple-600):not([class*="bg-gradient-"]:not([class*="/10"]):not([class*="/15"]):not([class*="/20"]):not([class*="from-slate-"])) {
-  color: #0f172a;
+.portal-light-theme .text-white:not(.bg-orange-500):not(.bg-orange-600):not(.bg-emerald-500):not(.bg-emerald-600):not(.bg-blue-600):not(.bg-rose-500):not(.bg-rose-600):not(.bg-amber-500):not(.bg-sky-600):not(.bg-indigo-600):not(.bg-purple-600):not([class*="bg-gradient-"]:not([class*="/10"]):not([class*="/15"]):not([class*="/20"]):not([class*="from-slate-"])),
+.portal-light-theme .hover\:text-white:not(.bg-orange-500):not(.bg-orange-600):not(.bg-emerald-500):not(.bg-emerald-600):not(.bg-blue-600):not(.bg-rose-500):not(.bg-rose-600):not(.bg-amber-500):not(.bg-sky-600):not(.bg-indigo-600):not(.bg-purple-600):not([class*="bg-gradient-"]:not([class*="/10"]):not([class*="/15"]):not([class*="/20"]):not([class*="from-slate-"])):hover {
+  color: #0f172a !important;
 }
 
 .portal-light-theme :is(.bg-orange-500, .bg-orange-600, .bg-emerald-500, .bg-emerald-600, .bg-blue-600, .bg-rose-500, .bg-rose-600, .bg-amber-500, .bg-sky-600, .bg-indigo-600, .bg-purple-600) .text-white,

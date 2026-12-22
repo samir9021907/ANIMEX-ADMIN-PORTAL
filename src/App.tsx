@@ -2754,9 +2754,9 @@ export const App: React.FC = () => {
                               </div>
                             </div>
                           </td>
-                          <td className="py-3.5 px-4 font-mono text-[11px] text-orange-400 font-semibold">{p.sku}</td>
+                          <td className="py-3.5 px-4 font-mono text-[11px] text-orange-400 font-semibold whitespace-nowrap">{p.sku}</td>
                           <td className="py-3.5 px-4">
-                            <span className="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 text-[11px] font-semibold block w-fit">
+                            <span className="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 text-[11px] font-semibold block w-fit whitespace-nowrap">
                               {p.category}
                             </span>
                             {p.subCategory && (
