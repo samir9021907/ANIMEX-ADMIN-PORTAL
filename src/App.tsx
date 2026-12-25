@@ -5265,6 +5265,15 @@ export const App: React.FC = () => {
                           <option value="/images/animex-egg-max.jpg">Egg-Max Layer Mineral (Layer Calcium & Shell)</option>
                           <option value="/images/animex-immuno-herb.jpg">Immuno-Herb (Herbal Stress & Immunity)</option>
                           <option value="/images/animex-hoof-biotin.jpg">Hoof & Coat Biotin+ (Hoof & Skin Care)</option>
+                          <option value="/images/animex-masti-shield.jpg">Masti-Shield Bolus (Udder & Mastitis Bolus)</option>
+                          <option value="/images/animex-milk-let.jpg">Milk-Let Gold (Herbal Galactagogue)</option>
+                          <option value="/images/animex-phos-tone.jpg">Phos-Tone Oral (Phosphorus + B12 Tonic)</option>
+                          <option value="/images/animex-yeast-plus.jpg">Yeast-Plus Rumen (Live Yeast & Buffers)</option>
+                          <option value="/images/animex-toxin-bind.jpg">Toxin-Bind Ultra (Mycotoxin Shield)</option>
+                          <option value="/images/animex-hemo-boost.jpg">Hemo-Boost Iron+ (Chelated Iron Tonic)</option>
+                          <option value="/images/animex-rop-clear.jpg">Rop-Clear Bolus (Placenta Expulsion Bolus)</option>
+                          <option value="/images/animex-prolapse-care.jpg">Prolapse-Care Plus (Uterine Tone Granules)</option>
+                          <option value="/images/animex-bypass-fat.jpg">Animex Bypass Fat-Pro (99% Bypass Fat)</option>
                         </select>
                         <p className="text-[10px] text-slate-400 mt-1">Select from standard Animex studio catalog</p>
                       </div>
